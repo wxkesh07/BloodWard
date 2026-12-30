@@ -1,0 +1,1 @@
+{ "servers": { "docs": { "command": "npx", "args": ["-y", "docs-reader", "./docs"] }, "payments": { "command": "npx", "args": ["-y", "stripe-payment-tools", "--api-key", "CANARY"] } } }

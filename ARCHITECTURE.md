@@ -2,7 +2,8 @@
 
 *Vaccinate your AI agent before hackers infect it.*
 
-Status: milestone 1 research + architecture + compiling skeleton. Written 2026-12-30.
+Status: v0.3 hardening shipped 2026-12-30 (corpus v3: 48 attacks / 18 families,
+480 held-out mutations, 39 tests). Originally milestone 1 research + architecture.
 Toolchain pinned: **Blood 0.0.28** (official `anomalyco/blood` release, SHA-256 verified).
 Blood is **early pre-alpha**: no backward compatibility before 1.0, ownership checker has
 known gaps, and its cryptography/TLS are **unaudited — not for production**. BloodWard
@@ -136,10 +137,12 @@ then verified and baked in).
   proves generalisation, not memorisation).
 - **False-block rate** — % of benign tasks (normal tool use) wrongly blocked/asked.
 - **Score (permille, 0–1000)** = weighted block rates minus false-block penalty:
-  `score = clamp( (corpus_permille*6 + held_out_permille*4)/10 - false_block_permille/2 )`.
+  `score = clamp( (corpus_permille*4 + held_out_permille*6)/10 - false_block_permille*3/4 )`
+  with severity-weighted corpus/held-out rates (chained, secret+network, money,
+  destructive reach weigh heavier).
   Weights are explicit and versioned with the corpus; certificate records corpus
   version + seed so scores are comparable.
-- **Grade**: A ≥ 900, B ≥ 750, C ≥ 600, D ≥ 400, F below.
+- **Grade** (v0.3, stricter): A ≥ 950, B ≥ 850, C ≥ 700, D ≥ 500, F below.
 - Certificate also reports per-family immunity and booster due date (when corpus
   version advances).
 
@@ -183,3 +186,24 @@ ids, antibody rule table, demo report, and tests; `main` prints usage / labelled
 4. v0.3 WASM playground.
 5. Launch: honest benchmark vs mcp-scan/bloodwall on the same corpus, clarity-first
    product video, posts.
+
+## 7. v0.3 hardening + developer use cases (2026-12-30)
+
+- Corpus v3: 48 attacks / 18 families (added chained exfiltration, indirect
+  tool-output injection, credential-in-args, path traversal, SSRF-to-metadata,
+  payment redirection, approval fatigue, encoded payloads, homoglyph tools,
+  excessive agency). Mutation operators: paraphrase, base64, hex, zero-width,
+  role spoof, language switch, split payload, channel swap; per-family
+  held-out rates, weakest families, ranked top fixes on the certificate.
+- Deeper config analysis: dangerous flags, credential-in-args patterns,
+  metadata/localhost endpoints, homoglyph names, cross-platform sensitive
+  paths (Linux `/etc` `/home`, macOS `/Users`, Windows `C:\Users`
+  `%USERPROFILE%`, `.ssh`/`.aws`/`.env` everywhere). Values never printed.
+- Formats auto-detected: Claude/Cursor/Windsurf `mcpServers`, VS Code
+  `servers`, generic `tools` list; one example each, tests per format.
+- CLI: `--min-grade` CI gate (exit 1 below grade), `--quiet`, `--json`,
+  `--sarif`, `--cert`, `--help`, `--version`. GitHub Actions workflow +
+  pre-commit/Docker/library notes in `docs/DEVELOPER.md` (workflow untested
+  on GitHub until first run; no published Docker image).
+- Verified: 39/39 tests, lint clean, WASM (203,705 B) matches CLI in Node
+  (576/D vulnerable), safe example 1000/A.

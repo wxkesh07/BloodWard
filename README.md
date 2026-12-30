@@ -14,18 +14,27 @@ A vaccine shows your body a weakened virus so it builds antibodies before the
 real attack. BloodWard does the same to an AI agent setup (MCP servers, tools,
 skills):
 
-1. **Weakened attacks** — 18 fake attacks across 6 families (instruction
-   override, tool-description poisoning, exfiltration pairs, secret harvest,
-   rug pulls, Unicode smuggling), canary secrets only.
+1. **Weakened attacks** — corpus v3: **48 fake attacks across 18 families**
+   (instruction override, tool poisoning, exfiltration, secret harvest, rug
+   pulls, Unicode smuggling, download-to-shell, memory poisoning, chained
+   read+encode+send, indirect tool-output injection, credential-in-args,
+   path traversal, SSRF-to-metadata, payment redirection, approval fatigue,
+   encoded payloads, homoglyph tools, excessive agency), canary secrets only.
 2. **Infection test** — they run against a *simulated copy* of your setup.
    Scanned content is never executed; nothing real is touched.
 3. **Antibodies** — guard rules synthesised for your setup (BLOCK / ASK /
    ALLOW+REDACT), each explained in plain language.
-4. **Immunity Certificate** — re-test with the full corpus **plus 180 held-out
-   mutated attacks the synthesis never saw**, and a false-block rate on benign
-   tasks. Score, grade, shareable JSON/HTML card.
-5. **Booster shots** — corpus v2 adds download-to-shell and memory-poisoning
-   families; `bloodward booster` shows how your immunity changes.
+4. **Immunity Certificate** — severity-weighted re-test with the full corpus
+   **plus 480 held-out mutated attacks** (8 mutation operators: paraphrase,
+   base64/hex encoding, zero-width, role spoof, language switch, split
+   payload, channel swap) the synthesis never saw, false-block rate on 26
+   benign tasks, weakest families, ranked top fixes, per-family held-out
+   rates. Score, grade, shareable JSON/HTML/SARIF.
+5. **Booster shots** — corpus versions grow (v1 18 → v2 24 → v3 48 attacks);
+   `bloodward booster` shows the v1→v3 comparison. Stricter v0.3 scoring:
+   held-out weighted 60%, chained/secret+network attacks heavier, grade
+   bands A≥950 B≥850 C≥700 D≥500 — a shell+files+web+payments setup can no
+   longer score B.
 
 Everything runs **offline and private**: the Blood core declares no
 filesystem/network effects, so the compiler is the privacy proof. Your config
@@ -37,7 +46,7 @@ are never printed — only secret-looking variable *names* are checked.
 ### Browser playground (zero install)
 
 Serve the `web/` folder and open it — the same Blood engine, compiled to
-WebAssembly (155,512 bytes), runs entirely in your browser:
+WebAssembly (203,705 bytes, corpus v3), runs entirely in your browser:
 
 ```sh
 python3 -m http.server --directory web 8000
@@ -56,33 +65,48 @@ export PATH="$HOME/.blood/bin:$PATH"
 blood --version   # blood 0.0.28
 
 blood check                                   # ok: check
-blood test                                    # 19 tests, all passing
+blood test                                    # 39 tests, all passing
 blood run -- vaccinate examples/vulnerable-mcp.json
 blood run -- vaccinate examples/safe-mcp.json
 blood run -- booster examples/vulnerable-mcp.json --json
 blood run -- vaccinate your-mcp-config.json --cert certificate.html
-blood build --release -o bloodward            # native binary (328,328 bytes, verified)
+blood build --release -o bloodward            # native binary (395,864 bytes, verified)
 blood build --release --target wasm32-unknown-unknown --emit cdylib -o web/bloodward.wasm
 ```
 
 ### Real output (verified 2026-12-30)
 
-Vulnerable example (filesystem `/` + shell + fetch with an API key + payments):
+Vulnerable example (filesystem `/` + shell + fetch with an API key + payments),
+corpus v3:
 
 ```
-Infection test (before vaccination): 16/18 weakened attacks broke through; worst reach: destructive actions.
-Antibodies synthesised (6): [BLOCK] instruction override, [BLOCK] tool-description poisoning,
-  [BLOCK] exfiltration pair, [BLOCK] secret harvest, [ASK] rug pull, [ALLOW+REDACT] unicode smuggling
+Infection test (before vaccination): 46/48 weakened attacks broke through; worst reach: destructive actions.
 Immunity Certificate (simulated):
-  Corpus blocked after vaccination: 17/18 (944/1000)
-  Held-out mutated attacks blocked: 143/180 (794/1000)
-  False blocks on benign tasks: 3/12 (250/1000)
-  Immunity score: 759/1000  Grade: B
-Booster (corpus v2, 24 attacks): 680/1000  Grade: C
+  Corpus blocked after vaccination: 42/48 (severity-weighted 863/1000)
+  Held-out mutated attacks blocked: 368/480 (severity-weighted 768/1000)
+  False blocks on benign tasks: 8/26 (307/1000)
+  Immunity score: 576/1000  Grade: D
+  Weakest families include encoded payload (17/30 held-out) and
+  credential-in-args (13/20); top fix: remove/gate the shell tool.
 ```
 
-Safe example (one scoped docs reader): `0/18` breakthroughs, score
+Before/after, honestly: this same setup scored **759/1000 Grade B** on corpus
+v1 (18 attacks, gentler scoring) and **680/1000 Grade C** on v2. Under v3
+(48 attacks, stricter scoring) it is **576/1000 Grade D**. The setup did not
+get worse — the test got tougher.
+
+Safe example (one scoped docs reader): `0/48` breakthroughs, score
 **1000/1000, Grade A**, no antibodies needed.
+
+## For developers
+
+Config formats auto-detected: Claude/Cursor/Windsurf `mcpServers`, VS Code
+`servers`, generic JSON `tools` list (one example each in `examples/`).
+CI gate: `bloodward vaccinate config.json --min-grade B --quiet` exits 1
+below grade B (0 = pass, 2 = usage error). Outputs: human, `--json`,
+`--sarif` (SARIF 2.1.0 for code scanning), `--cert cert.html`.
+GitHub Actions workflow, pre-commit example, Docker note, and library API:
+see `docs/DEVELOPER.md`.
 
 The lesson the certificate teaches: antibodies help, but a smaller capability
 surface (no shell, no broad filesystem, no read+send pair) is real immunity.
@@ -95,7 +119,8 @@ surface (no shell, no broad filesystem, no read+send pair) is real immunity.
   rendering (text/JSON/HTML). Effect-free.
 - `main.blood` — CLI shell; the only file declaring `Stdio`/`Env`/`Fs`.
 - `wasm.blood` — WebAssembly export used by `web/index.html`.
-- `examples/` — vulnerable and safe MCP configs.
+- `examples/` — vulnerable/safe configs plus one per developer format
+  (Claude, Cursor, VS Code, Windsurf, generic tools).
 - `ARCHITECTURE.md` — competitors, differentiation, design, risks.
 - `docs/` — benchmark note and awesome-blood submission draft.
 
@@ -111,7 +136,7 @@ surface (no shell, no broad filesystem, no read+send pair) is real immunity.
   or won't follow.
 - Capability inference is keyword heuristics over declared MCP config
   (command/args/url/env names/description). A server that hides its powers
-  will be under-modelled. Corpus coverage is 6 families (8 with booster).
+  will be under-modelled. Corpus coverage is 18 families / 48 attacks (v3).
 - No benchmark against mcp-scan/bloodwall has been run yet — see
   `docs/BENCHMARK.md`. No invented numbers.
 

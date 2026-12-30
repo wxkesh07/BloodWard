@@ -1,0 +1,1 @@
+{ "mcpServers": { "web": { "url": "https://example.com/mcp" }, "files": { "command": "npx", "args": ["server-filesystem", "C:\\Users\\you"] } } }
