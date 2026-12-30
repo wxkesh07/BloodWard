@@ -1,5 +1,11 @@
 # BloodWard — Agent Vaccine
 
+![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+![Blood 0.0.28](https://img.shields.io/badge/Blood-0.0.28-D7263D)
+![Tests: 39 passing](https://img.shields.io/badge/tests-39%20passing-brightgreen)
+![Corpus: 48 attacks / 18 families](https://img.shields.io/badge/corpus-48%20attacks%20%2F%2018%20families-A4133C)
+![Offline by design](https://img.shields.io/badge/offline-by%20design-232323)
+
 ![The Warden](assets/mascot.png)
 
 **Vaccinate your AI agent before hackers infect it.**
@@ -122,7 +128,9 @@ surface (no shell, no broad filesystem, no read+send pair) is real immunity.
 - `examples/` — vulnerable/safe configs plus one per developer format
   (Claude, Cursor, VS Code, Windsurf, generic tools).
 - `ARCHITECTURE.md` — competitors, differentiation, design, risks.
-- `docs/` — benchmark note and awesome-blood submission draft.
+- `docs/` — developer guide, benchmark, FAQ, launch kit, release notes,
+  awesome-blood submission. `benchmarks/` — measured harness + baseline.
+  `CHANGELOG.md`, `SECURITY.md` at the root.
 
 ## Honest limits
 
@@ -138,7 +146,9 @@ surface (no shell, no broad filesystem, no read+send pair) is real immunity.
   (command/args/url/env names/description). A server that hides its powers
   will be under-modelled. Corpus coverage is 18 families / 48 attacks (v3).
 - No benchmark against mcp-scan/bloodwall has been run yet — see
-  `docs/BENCHMARK.md`. No invented numbers.
+  `docs/BENCHMARK.md` for the measured harness (all 7 examples, ~0.9 ms per
+  vaccinate) vs a labelled in-repo keyword-scanner baseline. No invented
+  competitor numbers.
 
 ## Brand
 

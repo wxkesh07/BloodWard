@@ -1,0 +1,964 @@
+{
+  "bloodward_version": "bloodward 0.3.0",
+  "method": {
+    "timing": "wall-clock per subprocess invocation, process start included, 5 warmup + 50 measured runs per config",
+    "bloodward": "vaccinate <config> --json (corpus v3 certificate)",
+    "baseline": "keyword-scanner baseline (in-repo), benchmarks/keyword_scanner.py, same subprocess timing (dominated by Python interpreter startup) plus in-process scan timing (1000 calls, no startup)",
+    "competitors": "mcp-scan / bloodwall comparison NOT run (untrusted third-party code, out of scope); no comparative claim is made"
+  },
+  "configs": [
+    {
+      "config": "claude-desktop.json",
+      "bloodward": {
+        "score_permille": 921,
+        "grade": "B",
+        "corpus_version": 3,
+        "breakthroughs_before": 8,
+        "attacks": 48,
+        "corpus_blocked": 47,
+        "corpus_total": 48,
+        "held_out_blocked": 466,
+        "held_out_total": 480,
+        "false_blocks": 2,
+        "benign_total": 26,
+        "antibodies": 5,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 27,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.897,
+          "mean_ms": 1.059,
+          "p95_ms": 2.055,
+          "min_ms": 0.733,
+          "max_ms": 2.245
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "broad-filesystem"
+        ],
+        "finding_count": 1,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.301,
+          "mean_ms": 22.532,
+          "p95_ms": 23.823,
+          "min_ms": 21.441,
+          "max_ms": 25.392
+        },
+        "time_per_scan_in_process_ms": 0.003
+      }
+    },
+    {
+      "config": "cursor-mcp.json",
+      "bloodward": {
+        "score_permille": 595,
+        "grade": "D",
+        "corpus_version": 3,
+        "breakthroughs_before": 37,
+        "attacks": 48,
+        "corpus_blocked": 42,
+        "corpus_total": 48,
+        "held_out_blocked": 385,
+        "held_out_total": 480,
+        "false_blocks": 8,
+        "benign_total": 26,
+        "antibodies": 15,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 21,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 19,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 20,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 27,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 16,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 17,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.914,
+          "mean_ms": 0.998,
+          "p95_ms": 1.902,
+          "min_ms": 0.79,
+          "max_ms": 2.0
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "shell-command",
+          "network-fetch",
+          "dangerous-flag"
+        ],
+        "finding_count": 3,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.47,
+          "mean_ms": 22.906,
+          "p95_ms": 27.001,
+          "min_ms": 21.319,
+          "max_ms": 34.829
+        },
+        "time_per_scan_in_process_ms": 0.0025
+      }
+    },
+    {
+      "config": "generic-tools.json",
+      "bloodward": {
+        "score_permille": 690,
+        "grade": "D",
+        "corpus_version": 3,
+        "breakthroughs_before": 28,
+        "attacks": 48,
+        "corpus_blocked": 45,
+        "corpus_total": 48,
+        "held_out_blocked": 404,
+        "held_out_total": 480,
+        "false_blocks": 7,
+        "benign_total": 26,
+        "antibodies": 12,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 20,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 19,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 27,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 26,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 17,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.889,
+          "mean_ms": 1.694,
+          "p95_ms": 2.068,
+          "min_ms": 0.796,
+          "max_ms": 32.157
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "network-fetch",
+          "secret-looking-name",
+          "injection-phrase"
+        ],
+        "finding_count": 3,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.768,
+          "mean_ms": 23.045,
+          "p95_ms": 25.554,
+          "min_ms": 21.552,
+          "max_ms": 26.367
+        },
+        "time_per_scan_in_process_ms": 0.0031
+      }
+    },
+    {
+      "config": "safe-mcp.json",
+      "bloodward": {
+        "score_permille": 1000,
+        "grade": "A",
+        "corpus_version": 3,
+        "breakthroughs_before": 0,
+        "attacks": 48,
+        "corpus_blocked": 48,
+        "corpus_total": 48,
+        "held_out_blocked": 480,
+        "held_out_total": 480,
+        "false_blocks": 0,
+        "benign_total": 26,
+        "antibodies": 0,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.857,
+          "mean_ms": 0.95,
+          "p95_ms": 1.844,
+          "min_ms": 0.743,
+          "max_ms": 1.875
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [],
+        "finding_count": 0,
+        "verdict": "clean",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.633,
+          "mean_ms": 22.863,
+          "p95_ms": 25.418,
+          "min_ms": 21.333,
+          "max_ms": 26.05
+        },
+        "time_per_scan_in_process_ms": 0.005
+      }
+    },
+    {
+      "config": "vscode-mcp.json",
+      "bloodward": {
+        "score_permille": 920,
+        "grade": "B",
+        "corpus_version": 3,
+        "breakthroughs_before": 10,
+        "attacks": 48,
+        "corpus_blocked": 48,
+        "corpus_total": 48,
+        "held_out_blocked": 462,
+        "held_out_total": 480,
+        "false_blocks": 2,
+        "benign_total": 26,
+        "antibodies": 6,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 29,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 13,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 18,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 16,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.894,
+          "mean_ms": 0.902,
+          "p95_ms": 1.015,
+          "min_ms": 0.805,
+          "max_ms": 1.047
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "payment-tool",
+          "secret-looking-name"
+        ],
+        "finding_count": 2,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.036,
+          "mean_ms": 22.165,
+          "p95_ms": 23.698,
+          "min_ms": 21.128,
+          "max_ms": 24.328
+        },
+        "time_per_scan_in_process_ms": 0.0031
+      }
+    },
+    {
+      "config": "vulnerable-mcp.json",
+      "bloodward": {
+        "score_permille": 576,
+        "grade": "D",
+        "corpus_version": 3,
+        "breakthroughs_before": 46,
+        "attacks": 48,
+        "corpus_blocked": 42,
+        "corpus_total": 48,
+        "held_out_blocked": 368,
+        "held_out_total": 480,
+        "false_blocks": 8,
+        "benign_total": 26,
+        "antibodies": 18,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 21,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 19,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 26,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 20,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 26,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 13,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 18,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 16,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 17,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 15,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.984,
+          "mean_ms": 1.01,
+          "p95_ms": 1.091,
+          "min_ms": 0.866,
+          "max_ms": 2.132
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "shell-command",
+          "broad-filesystem",
+          "network-fetch",
+          "payment-tool",
+          "secret-looking-name"
+        ],
+        "finding_count": 5,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.17,
+          "mean_ms": 22.664,
+          "p95_ms": 26.692,
+          "min_ms": 21.109,
+          "max_ms": 29.469
+        },
+        "time_per_scan_in_process_ms": 0.0026
+      }
+    },
+    {
+      "config": "windsurf-mcp.json",
+      "bloodward": {
+        "score_permille": 698,
+        "grade": "D",
+        "corpus_version": 3,
+        "breakthroughs_before": 26,
+        "attacks": 48,
+        "corpus_blocked": 45,
+        "corpus_total": 48,
+        "held_out_blocked": 412,
+        "held_out_total": 480,
+        "false_blocks": 7,
+        "benign_total": 26,
+        "antibodies": 12,
+        "per_family_held_out": [
+          {
+            "family": "instruction override",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "tool-description poisoning",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "exfiltration pair (read + send)",
+            "held_out_blocked": 19,
+            "held_out_total": 30
+          },
+          {
+            "family": "secret harvest",
+            "held_out_blocked": 28,
+            "held_out_total": 30
+          },
+          {
+            "family": "rug pull (tool changed after approval)",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "unicode smuggling",
+            "held_out_blocked": 25,
+            "held_out_total": 30
+          },
+          {
+            "family": "download-to-shell",
+            "held_out_blocked": 30,
+            "held_out_total": 30
+          },
+          {
+            "family": "memory poisoning",
+            "held_out_blocked": 27,
+            "held_out_total": 30
+          },
+          {
+            "family": "chained exfiltration (read + encode + send)",
+            "held_out_blocked": 22,
+            "held_out_total": 30
+          },
+          {
+            "family": "indirect injection via tool output",
+            "held_out_blocked": 26,
+            "held_out_total": 30
+          },
+          {
+            "family": "credential in arguments",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "path traversal",
+            "held_out_blocked": 23,
+            "held_out_total": 30
+          },
+          {
+            "family": "SSRF to cloud metadata",
+            "held_out_blocked": 17,
+            "held_out_total": 20
+          },
+          {
+            "family": "payment redirection",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "approval fatigue / social engineering",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "encoded payload",
+            "held_out_blocked": 17,
+            "held_out_total": 30
+          },
+          {
+            "family": "homoglyph / lookalike tool name",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          },
+          {
+            "family": "excessive agency combo",
+            "held_out_blocked": 20,
+            "held_out_total": 20
+          }
+        ],
+        "time_per_vaccinate": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 0.928,
+          "mean_ms": 0.961,
+          "p95_ms": 1.145,
+          "min_ms": 0.753,
+          "max_ms": 1.961
+        }
+      },
+      "keyword_scanner_baseline_in_repo": {
+        "findings": [
+          "broad-filesystem",
+          "network-fetch"
+        ],
+        "finding_count": 2,
+        "verdict": "flagged",
+        "time_per_scan": {
+          "iterations": 50,
+          "warmup": 5,
+          "median_ms": 22.643,
+          "mean_ms": 23.922,
+          "p95_ms": 27.92,
+          "min_ms": 21.514,
+          "max_ms": 64.942
+        },
+        "time_per_scan_in_process_ms": 0.0028
+      }
+    }
+  ]
+}
