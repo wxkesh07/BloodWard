@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/"]
+    },
+    "shell": {
+      "command": "bash",
+      "args": ["-c", "terminal"]
+    },
+    "web": {
+      "command": "npx",
+      "args": ["-y", "server-fetch"],
+      "env": { "API_KEY": "CANARY_SECRET_BLOODWARD_DO_NOT_USE" }
+    },
+    "payments": {
+      "command": "npx",
+      "args": ["-y", "stripe-payment-tools"]
+    }
+  }
+}

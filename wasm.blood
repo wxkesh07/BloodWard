@@ -1,0 +1,30 @@
+namespace bloodward
+
+// WebAssembly export for the browser playground. Same pure engine as the CLI:
+// config text in, immunity-certificate JSON out. Nothing leaves the browser.
+
+@export("bloodward_vaccinate")
+pub fn bloodward_vaccinate(input: [u8], mut out: [u8]) -> i32 {
+    let parsed = try std.text.from_utf8_slice(input)
+    if parsed.is_err() {
+        return -1
+    }
+    let text = parsed.ok() ?? ""
+    if text.len() > MAX_CONFIG_BYTES {
+        return -2
+    }
+    let setup = parse_config(text)
+    let v = vaccinate_setup(setup, 2)
+    let json = report_json(setup, v)
+    let bytes = std.bytes.of_str(json)
+    let n = if bytes.len() < out.len() { bytes.len() } else { out.len() }
+    for i in 0..n {
+        out[i] = bytes[i]
+    }
+    n.to_i32()
+}
+
+@export("bloodward_version")
+pub fn bloodward_version() -> i32 {
+    2
+}

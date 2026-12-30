@@ -1,0 +1,7 @@
+Package {
+    name: "bloodward"
+    version: "0.1.0"
+    entry: "bloodward.main"
+    caps: [.Stdio, .Env, .Fs]
+    ffi: Ffi { symbols: ["bloodward_vaccinate", "bloodward_version"] }
+}

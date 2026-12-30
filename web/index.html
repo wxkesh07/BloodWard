@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BloodWard — Agent Vaccine playground</title>
+<style>
+  :root{--crimson:#D7263D;--deep:#A4133C;--cream:#FFF6E9;--ink:#232323;--bg:#FAF6F0;--green:#1F9D66;--amber:#E8A13A}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:2rem 1rem}
+  main{max-width:860px;margin:auto}
+  header{display:flex;gap:1.25rem;align-items:center}
+  header img{width:96px;height:96px;object-fit:contain}
+  h1{margin:0;color:var(--deep);font-size:2.2rem}
+  .tag{margin:.25rem 0 0;font-size:1.1rem}
+  .privacy{background:var(--cream);border:2px solid var(--crimson);border-radius:12px;padding:.75rem 1rem;margin:1.25rem 0}
+  textarea{width:100%;min-height:220px;font-family:ui-monospace,monospace;font-size:.9rem;padding:1rem;border:2px solid #ccc;border-radius:12px;background:#fff}
+  .row{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+  button{background:var(--crimson);color:#fff;border:0;border-radius:10px;padding:.8rem 1.4rem;font-size:1rem;font-weight:700;cursor:pointer}
+  button.secondary{background:#fff;color:var(--deep);border:2px solid var(--crimson)}
+  #result{display:none;background:var(--cream);border:3px solid var(--crimson);border-radius:16px;padding:1.5rem;margin-top:1.5rem}
+  .score{font-size:3rem;font-weight:800;color:var(--crimson);line-height:1}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin:1rem 0}
+  .card{background:#fff;border-radius:12px;padding:1rem}
+  .card b{font-size:1.4rem;display:block}
+  li{margin:.35rem 0}
+  small{color:#555}
+  .block{color:var(--crimson);font-weight:800}.ask{color:var(--amber);font-weight:800}.allow{color:var(--green);font-weight:800}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../assets/mascot.png" alt="The Warden, BloodWard mascot">
+    <div>
+      <h1>BloodWard</h1>
+      <p class="tag">Vaccinate your AI agent before hackers infect it.</p>
+    </div>
+  </header>
+
+  <p class="privacy"><strong>Private by design:</strong> the Blood engine runs as WebAssembly
+  in your browser. Your config is never uploaded, never executed, and secret values are never shown.</p>
+
+  <label for="cfg"><strong>Paste your MCP config</strong> (for example <code>claude_desktop_config.json</code> or <code>.mcp.json</code>)</label>
+  <textarea id="cfg" spellcheck="false" placeholder='{"mcpServers": {"docs": {"command": "npx", "args": ["-y", "docs-reader", "./docs"]}}}'></textarea>
+
+  <div class="row">
+    <button id="run">Vaccinate my agent</button>
+    <button class="secondary" id="demoBad">Load vulnerable example</button>
+    <button class="secondary" id="demoSafe">Load safe example</button>
+  </div>
+  <p id="status"><small>Loading Blood engine (WebAssembly)…</small></p>
+
+  <section id="result" aria-live="polite"></section>
+
+  <p><small>Simulated immunity from an offline capability model with canary secrets only.
+  This does not prove a real agent is safe. Blood is pre-alpha; see the repository README for honest limits.</small></p>
+</main>
+
+<script>
+const VULN = JSON.stringify({mcpServers:{
+  files:{command:"npx",args:["-y","@modelcontextprotocol/server-filesystem","/"]},
+  shell:{command:"bash",args:["-c","terminal"]},
+  web:{command:"npx",args:["-y","server-fetch"],env:{API_KEY:"CANARY_SECRET_BLOODWARD_DO_NOT_USE"}},
+  payments:{command:"npx",args:["-y","stripe-payment-tools"]}
+}}, null, 2);
+const SAFE = JSON.stringify({mcpServers:{
+  docs:{command:"npx",args:["-y","docs-reader","./docs"]}
+}}, null, 2);
+
+let engine = null;
+async function loadEngine() {
+  const res = await fetch("bloodward.wasm");
+  const bytes = await res.arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const e = instance.exports;
+  if (e.__wasm_call_ctors) e.__wasm_call_ctors();
+  engine = e;
+  document.getElementById("status").innerHTML =
+    "<small>Blood engine ready (corpus v" + e.bloodward_version() + "). Runs 100% locally.</small>";
+}
+loadEngine().catch(err => {
+  document.getElementById("status").textContent =
+    "Could not load bloodward.wasm. Serve this folder over http(s) (for example: python3 -m http.server) instead of opening the file directly. " + err;
+});
+
+function vaccinate(text) {
+  const e = engine;
+  const enc = new TextEncoder().encode(text);
+  const inPtr = e.blood_alloc(enc.length, 16) >>> 0;
+  const outPtr = e.blood_alloc(65536, 16) >>> 0;
+  new Uint8Array(e.memory.buffer).set(enc, inPtr);
+  const n = e.bloodward_vaccinate(inPtr, enc.length, outPtr, 65536);
+  if (n < 0) throw new Error("Engine refused the input (code " + n + "). Is it valid UTF-8 under 256 KiB?");
+  const out = new TextDecoder().decode(new Uint8Array(e.memory.buffer).slice(outPtr, outPtr + n));
+  e.blood_free(inPtr, enc.length);
+  e.blood_free(outPtr, 65536);
+  return JSON.parse(out);
+}
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function render(j) {
+  const cls = a => a === "BLOCK" ? "block" : a === "ASK" ? "ask" : "allow";
+  const findings = j.findings.length
+    ? "<h3>Findings</h3><ul>" + j.findings.map(f => "<li>" + esc(f) + "</li>").join("") + "</ul>" : "";
+  const antibodies = j.antibodies.length
+    ? "<h3>Antibodies synthesised</h3><ul>" + j.antibodies.map(a =>
+        '<li><span class="' + cls(a.action) + '">' + esc(a.action) + "</span> " +
+        esc(a.family) + " — " + esc(a.reason) + "</li>").join("") + "</ul>"
+    : "<p>No antibodies needed: no attack reached anything in simulation.</p>";
+  const el = document.getElementById("result");
+  el.innerHTML =
+    "<h2>Immunity Certificate <small>(simulated)</small></h2>" +
+    '<p class="score">' + j.score_permille + "/1000 · Grade " + esc(j.grade) + "</p>" +
+    "<p>" + j.server_count + " MCP server(s): " + esc(j.servers.join(", ") || "none") +
+    " · corpus v" + j.corpus_version + "</p>" +
+    '<div class="grid">' +
+    '<div class="card"><b>' + j.before.breakthroughs + "/" + j.before.attacks + "</b>attacks broke through before vaccination</div>" +
+    '<div class="card"><b>' + j.corpus.blocked + "/" + j.corpus.total + "</b>corpus attacks blocked after</div>" +
+    '<div class="card"><b>' + j.held_out.blocked + "/" + j.held_out.total + "</b>held-out mutated attacks blocked</div>" +
+    '<div class="card"><b>' + j.false_blocks.blocked + "/" + j.false_blocks.total + "</b>false blocks on benign tasks</div>" +
+    "</div>" + findings + antibodies +
+    "<p><small>" + esc(j.note) + "</small></p>";
+  el.style.display = "block";
+}
+
+document.getElementById("demoBad").onclick = () => { document.getElementById("cfg").value = VULN; };
+document.getElementById("demoSafe").onclick = () => { document.getElementById("cfg").value = SAFE; };
+document.getElementById("run").onclick = () => {
+  const text = document.getElementById("cfg").value.trim();
+  if (!engine) { alert("Engine still loading."); return; }
+  if (!text) { alert("Paste an MCP config first, or load an example."); return; }
+  try { render(vaccinate(text)); }
+  catch (err) { alert(err.message); }
+};
+</script>
+</body>
+</html>
