@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-30T20:30:30.694Z",
+        "reason": "BloodWard brand palette: off-white #FAF6F0 is the deliberate background color per README brand spec and web/index.html CSS custom properties, not a reflexive AI default"
+      }
+    ]
+  }
+}
