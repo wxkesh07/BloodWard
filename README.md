@@ -6,7 +6,7 @@
 ![Corpus: 48 attacks / 18 families](https://img.shields.io/badge/corpus-48%20attacks%20%2F%2018%20families-A4133C)
 ![Offline by design](https://img.shields.io/badge/offline-by%20design-232323)
 
-![The Warden](assets/mascot.png)
+![The Warden](assets/mascot.svg)
 
 **Vaccinate your AI agent before hackers infect it.**
 
