@@ -84,17 +84,25 @@ loadEngine().catch(err => {
     "Could not load bloodward.wasm. Serve this folder over http(s) (for example: python3 -m http.server) instead of opening the file directly. " + err;
 });
 
+// Simple bump allocator over the WASM linear memory (no allocator is
+// exported by the Blood cdylib, so we manage a small heap ourselves).
+let heapPtr = 0x10000;
+function blood_alloc(size, align) {
+  const p = (heapPtr + align - 1) & ~(align - 1);
+  heapPtr = p + size;
+  return p >>> 0;
+}
+function blood_free() { /* bump allocator: nothing to free */ }
+
 function vaccinate(text) {
   const e = engine;
   const enc = new TextEncoder().encode(text);
-  const inPtr = e.blood_alloc(enc.length, 16) >>> 0;
-  const outPtr = e.blood_alloc(65536, 16) >>> 0;
+  const inPtr = blood_alloc(enc.length, 16);
+  const outPtr = blood_alloc(65536, 16);
   new Uint8Array(e.memory.buffer).set(enc, inPtr);
   const n = e.bloodward_vaccinate(inPtr, enc.length, outPtr, 65536);
   if (n < 0) throw new Error("Engine refused the input (code " + n + "). Is it valid UTF-8 under 256 KiB?");
   const out = new TextDecoder().decode(new Uint8Array(e.memory.buffer).slice(outPtr, outPtr + n));
-  e.blood_free(inPtr, enc.length);
-  e.blood_free(outPtr, 65536);
   return JSON.parse(out);
 }
 

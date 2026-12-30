@@ -1,0 +1,68 @@
+name: BloodWard CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blood toolchain (pinned 0.0.28)
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh --version 0.0.28
+          echo "$HOME/.blood/bin" >> $GITHUB_PATH
+          blood --version
+
+      - name: Check (type-check the package)
+        run: blood check
+
+      - name: Test (run the full test suite)
+        run: blood test --release
+
+      - name: Lint
+        run: blood lint
+
+      - name: Vaccinate examples (smoke test)
+        run: |
+          blood run -- vaccinate examples/vulnerable-mcp.json
+          blood run -- vaccinate examples/safe-mcp.json
+          blood run -- vaccinate examples/claude-desktop.json
+          blood run -- vaccinate examples/cursor-mcp.json
+          blood run -- vaccinate examples/vscode-mcp.json
+          blood run -- vaccinate examples/windsurf-mcp.json
+          blood run -- vaccinate examples/generic-tools.json
+
+      - name: CI gate check (--min-grade B)
+        run: |
+          # Safe example must PASS --min-grade B (exit 0)
+          blood run -- vaccinate examples/safe-mcp.json --min-grade B --quiet
+          # Vulnerable example must FAIL --min-grade B (exit 1)
+          ! blood run -- vaccinate examples/vulnerable-mcp.json --min-grade B --quiet
+
+      - name: Build native release binary
+        run: blood build --release -o bloodward
+
+      - name: Build WebAssembly engine
+        run: blood build --release --target wasm32-unknown-unknown --emit cdylib -o web/bloodward.wasm
+
+      - name: Generate JSON certificates for artifacts
+        run: |
+          blood run -- vaccinate examples/vulnerable-mcp.json --json > vulnerable.certificate.json
+          blood run -- vaccinate examples/safe-mcp.json --json > safe.certificate.json
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloodward-artifacts
+          path: |
+            bloodward
+            web/bloodward.wasm
+            *.certificate.json
+        if: always()
