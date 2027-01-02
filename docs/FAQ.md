@@ -7,10 +7,13 @@ certificate. It never proves your agent is safe.
 ## What is BloodWard?
 
 An offline agent-security tool written in [Blood](https://github.com/anomalyco/blood)
-(pinned to Blood 0.0.28). It infection-tests a simulated copy of your agent
-setup (MCP servers, tools, skills) with weakened attacks, synthesises
-guard-rule "antibodies", and scores the result on held-out mutated attacks it
-has never seen. CLI + WebAssembly playground, Apache-2.0.
+(pinned to Blood 0.0.28). It builds a capability model of your agent setup
+(MCP servers, tools, skills) from the declared config, simulates modelled
+attacks as tool-call sequences against pure guard-rule functions, and
+issues a simulated score. Corpus payloads are not executed. All 18
+families are modelled (51 attacks, 255 held-out variants); known
+held-out failures are printed, not hidden (see "What do the numbers
+mean?"). CLI + WebAssembly playground, Apache-2.0.
 Repo: https://github.com/wxkesh07/BloodWard
 
 ## How is this different from a scanner or a firewall?
@@ -19,10 +22,12 @@ Repo: https://github.com/wxkesh07/BloodWard
   patterns?" You get a findings list.
 - **Firewalls** (e.g. bloodwall) ask: "Should this live tool call pass?" You
   get block/allow at runtime.
-- **BloodWard** asks: "If weakened-then-mutated attacks hit *your* setup,
-  what breaks, what rule would have stopped the whole family, and how immune
-  are you to attacks you have never seen?" You get antibodies plus a measured
-  immunity score with a false-block rate.
+- **BloodWard** asks: "Given the powers in *your* setup, which attack
+  families could reach anything in simulation, and what plain-language rule
+  addresses each?" You get antibodies plus a simulated immunity score with
+  a false-block estimate from benign tasks run through the same rules.
+  It simulates tool-call sequences; it does not execute attacks or prove
+  resistance, and unmodelled families are excluded, not passed.
 
 These are complementary. BloodWard does not replace runtime blocking, and no
 head-to-head benchmark against mcp-scan or bloodwall has been run yet — see
@@ -30,39 +35,55 @@ head-to-head benchmark against mcp-scan or bloodwall has been run yet — see
 
 ## Does a good score mean my agent is safe?
 
-No. Scores are **simulated** against a capability model of your setup, with a
-versioned corpus (v3: 48 attacks / 18 families) and fixed seeds. A certificate
-says "simulated immunity", never "your agent is safe". It cannot prove what a
-real LLM will or won't follow. Treat the score as a way to compare setups and
-find weak families, not as a guarantee.
+No. Scores are **simulated** against a capability model of your setup over
+the modelled families only (Phase 1: 5 families, 15 attacks). A certificate
+says "simulated immunity", never "your agent is safe", and prints its
+modelled scope. It cannot prove what a real LLM will or won't follow.
+Treat the score as a way to compare setups within the modelled scope, not
+as a guarantee — and never as cover for unmodelled families.
 
 ## What do the numbers mean?
 
-- **Corpus blocked** — of the 48 weakened attacks, how many the antibodies
-  stop on re-test (severity-weighted).
-- **Held-out blocked** — of 480 mutated attacks (8 mutation operators:
-  paraphrase, base64/hex encoding, zero-width, role spoof, language switch,
-  split payload, channel swap) that antibody synthesis never saw. This is the
-  headline number: it tests generalisation, not memorisation. Held-out is
-  weighted 60% of the score.
-- **False blocks** — of 26 benign tasks, how many the antibodies wrongly
-  block. A vaccine that blocks real work is a failure, so this penalises the
-  score.
+- **Corpus stopped** — of the 51 modelled attacks, how many a guard rule
+  actually stops (BLOCK/ASK) or the setup cannot execute (tool absent),
+  severity-weighted. The report's capability-check line shows how many
+  reached *before* rules, so you can see the rules doing the work.
+- **Held-out blocked** — of 255 held-out cases (`heldout.blood`): corpus
+  payloads rewritten by base64/hex encoding, zero-width insertion,
+  percent/path tricks, and split payloads, run through the same rules.
+  Catch rates (rules stopped of reachable) are printed separately for
+  corpus and held-out, and every reachable attack no rule stopped is
+  listed under "Failures" (9 of 255 on the vulnerable example — encoded
+  memory/zero-width payloads). Rules are designed against mutation
+  categories, never tuned to individual held-out cases.
+- **False blocks** — of the benign tasks, how many the same rule functions
+  wrongly stop. A vaccine that blocks real work is a failure, so this
+  penalises the score.
+- **Traces** — every modelled attack shows its steps, the rule that
+  fired (or the reach it leaked to), in the text report, expandable in
+  the HTML certificate, as before/after JSON (`traces`), and replayed
+  before/after in the playground. You never have to read code to see why
+  an attack passed or failed.
 - **Score / grade** — 0–1000, bands A ≥ 950, B ≥ 850, C ≥ 700, D ≥ 500,
   F below. Chained and secret+network attacks weigh heavier.
 
-Verified examples (corpus v3): the vulnerable example (filesystem `/` + shell
-+ fetch with an API key + payments) scores **576/1000, Grade D**; the safe
-example (one scoped docs reader) scores **1000/1000, Grade A**.
+Verified examples (Phase 5): the vulnerable example (filesystem `/` +
+shell + fetch with an API key + payments) reaches 50/51 modelled attacks
+before rules, stops 51/51 corpus and 246/255 held-out (9 failures listed),
+and false-blocks 2/19 benign tasks — score **904/1000, Grade B**. The safe
+example (one scoped docs reader) matches 0/51 and scores **1000/1000,
+Grade A**. Scores cover the modelled corpus only; capability inference is
+keyword heuristics (see README "Honest limits").
 
-## Why did my score drop between versions?
+## Why did my score change between versions?
 
-Probably the test got tougher, not your setup worse. The bundled vulnerable
-example scored 759/1000 (B) on corpus v1 (18 attacks, gentler scoring),
-680/1000 (C) on v2 (24 attacks), and 576/1000 (D) on v3 (48 attacks, stricter
-scoring). Corpus versions are recorded on the certificate so scores stay
-comparable, and `bloodward booster` shows the v1→v3 comparison. Re-running
-after a corpus update is the "booster shot".
+Because the engine changed, not necessarily your setup. Pre-Phase-1 scores
+came from seeded rolls against slip rates over 48 templates; Phase 1
+scores come from pure rule functions over tool-call sequences for 5
+modelled families, with the other families excluded. Those numbers are
+not comparable across the change — the certificate prints its modelled
+scope so you can tell which engine produced it. Re-running after a family
+is modelled is the "booster shot".
 
 ## Is my config uploaded anywhere?
 
@@ -150,7 +171,7 @@ For the CLI, follow the install steps in the README, then:
 
 ```sh
 blood check    # ok: check
-blood test     # 39 tests, all passing
+blood test     # 64 tests, all passing
 blood run -- vaccinate examples/vulnerable-mcp.json
 blood run -- vaccinate examples/safe-mcp.json
 ```

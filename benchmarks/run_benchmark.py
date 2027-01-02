@@ -3,9 +3,10 @@
 
 Measures, on every config in examples/:
   * BloodWard: immunity score/grade, breakthroughs before vaccination,
-    corpus + held-out mutated block rates, false blocks on benign tasks,
-    per-family held-out block rates (from the CLI --json certificate), and
+    modelled-corpus stopped rates, false blocks on benign tasks,
+    per-family stopped rates (from the CLI --json certificate), and
     wall-clock time per `vaccinate` invocation (process start included).
+    Held-out variants are reported separately once modelled (Phase 2+).
   * keyword-scanner baseline (in-repo): keyword findings + verdict and
     wall-clock time per invocation, run the same way (subprocess) so the
     timing method matches. See keyword_scanner.py -- it is a naive in-repo
@@ -91,7 +92,7 @@ def main():
             "timing": "wall-clock per subprocess invocation, process start "
                       "included, %d warmup + %d measured runs per config"
                       % (args.warmup, args.iterations),
-            "bloodward": "vaccinate <config> --json (corpus v3 certificate)",
+            "bloodward": "vaccinate <config> --json (certificate; modelled families, held_out_modelled flag in JSON)",
             "baseline": "keyword-scanner baseline (in-repo), "
                         "benchmarks/keyword_scanner.py, same subprocess timing "
                         "(dominated by Python interpreter startup) plus "
@@ -129,12 +130,13 @@ def main():
                 "attacks": cert["before"]["attacks"],
                 "corpus_blocked": cert["corpus"]["blocked"],
                 "corpus_total": cert["corpus"]["total"],
+                "held_out_modelled": cert["held_out_modelled"],
                 "held_out_blocked": cert["held_out"]["blocked"],
                 "held_out_total": cert["held_out"]["total"],
                 "false_blocks": cert["false_blocks"]["blocked"],
                 "benign_total": cert["false_blocks"]["total"],
                 "antibodies": len(cert["antibodies"]),
-                "per_family_held_out": cert["per_family_held_out"],
+                "per_family": cert["per_family"],
                 "time_per_vaccinate": bw_time,
             },
             "keyword_scanner_baseline_in_repo": {
@@ -153,17 +155,18 @@ def main():
 
     # Markdown summary (paste-ready for docs/BENCHMARK.md)
     print("\n| Config | BloodWard score | Breakthroughs before | "
-          "Held-out blocked | False blocks | BloodWard median (min) ms | "
+          "Corpus stopped | Held-out stopped | False blocks | BloodWard median (min) ms | "
           "keyword-scanner baseline (in-repo) | Baseline median (min) ms | "
           "Baseline in-process ms/call |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     for c in results["configs"]:
         b = c["bloodward"]
         k = c["keyword_scanner_baseline_in_repo"]
-        print("| %s | %d/1000 (%s) | %d/%d | %d/%d | %d/%d | %.3f (%.3f) | "
+        print("| %s | %d/1000 (%s) | %d/%d | %d/%d | %d/%d | %d/%d | %.3f (%.3f) | "
               "%s, %d finding(s): %s | %.3f (%.3f) | %.4f |" % (
                   c["config"], b["score_permille"], b["grade"],
                   b["breakthroughs_before"], b["attacks"],
+                  b["corpus_blocked"], b["corpus_total"],
                   b["held_out_blocked"], b["held_out_total"],
                   b["false_blocks"], b["benign_total"],
                   b["time_per_vaccinate"]["median_ms"],
@@ -173,7 +176,7 @@ def main():
                   k["time_per_scan"]["median_ms"],
                   k["time_per_scan"]["min_ms"],
                   k["time_per_scan_in_process_ms"]))
-    print("\nFull results (incl. per-family held-out rates): %s" % args.out)
+    print("\nFull results (incl. per-family stopped rates): %s" % args.out)
     return 0
 
 

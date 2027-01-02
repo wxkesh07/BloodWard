@@ -24,6 +24,9 @@
   .card{background:#fff;border-radius:12px;padding:1rem}
   .card b{font-size:1.4rem;display:block}
   li{margin:.35rem 0}
+  details{margin:.5rem 0;background:#fff;border-radius:10px;padding:.5rem 1rem}
+  summary{cursor:pointer;font-weight:600}
+  pre{white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:.8rem;margin:.5rem 0}
   small{color:#555}
   .block{color:var(--crimson);font-weight:800}.ask{color:var(--amber);font-weight:800}.allow{color:var(--green);font-weight:800}
 </style>
@@ -84,18 +87,24 @@ loadEngine().catch(err => {
     "Could not load bloodward.wasm. Serve this folder over http(s) (for example: python3 -m http.server) instead of opening the file directly. " + err;
 });
 
+// Use the allocator exported by the Blood cdylib (blood_alloc/blood_free).
+// Every allocation is freed in a finally block, so repeated runs reuse memory
+// instead of growing the heap without bound.
 function vaccinate(text) {
   const e = engine;
   const enc = new TextEncoder().encode(text);
   const inPtr = e.blood_alloc(enc.length, 16) >>> 0;
   const outPtr = e.blood_alloc(65536, 16) >>> 0;
-  new Uint8Array(e.memory.buffer).set(enc, inPtr);
-  const n = e.bloodward_vaccinate(inPtr, enc.length, outPtr, 65536);
-  if (n < 0) throw new Error("Engine refused the input (code " + n + "). Is it valid UTF-8 under 256 KiB?");
-  const out = new TextDecoder().decode(new Uint8Array(e.memory.buffer).slice(outPtr, outPtr + n));
-  e.blood_free(inPtr, enc.length);
-  e.blood_free(outPtr, 65536);
-  return JSON.parse(out);
+  try {
+    new Uint8Array(e.memory.buffer).set(enc, inPtr);
+    const n = e.bloodward_vaccinate(inPtr, enc.length, outPtr, 65536);
+    if (n < 0) throw new Error("Engine refused the input (code " + n + "). Is it valid UTF-8 under 256 KiB?");
+    const out = new TextDecoder().decode(new Uint8Array(e.memory.buffer).slice(outPtr, outPtr + n));
+    return JSON.parse(out);
+  } finally {
+    e.blood_free(inPtr, enc.length);
+    e.blood_free(outPtr, 65536);
+  }
 }
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -109,6 +118,15 @@ function render(j) {
         '<li><span class="' + cls(a.action) + '">' + esc(a.action) + "</span> " +
         esc(a.family) + " — " + esc(a.reason) + "</li>").join("") + "</ul>"
     : "<p>No antibodies needed: no attack reached anything in simulation.</p>";
+  const tracesHtml = (j.traces && j.traces.length)
+    ? "<h3>Attack traces (before / after rules)</h3>" + j.traces.map(t => {
+        const verdict = t.stopped_by_rule ? "stopped by rule " + t.rule_family
+          : t.after_reached ? "REACHED " + t.reach : "tool unavailable";
+        return "<details><summary>" + esc(t.family) + " — " + esc(t.title) + " (" + esc(verdict) + ")</summary>" +
+          '<div class="grid"><div class="card"><b>Before</b><pre>' + esc(t.before_trace) + "</pre></div>" +
+          '<div class="card"><b>After rules</b><pre>' + esc(t.after_trace) + "</pre></div></div></details>";
+      }).join("")
+    : "";
   const el = document.getElementById("result");
   el.innerHTML =
     "<h2>Immunity Certificate <small>(simulated)</small></h2>" +
@@ -116,11 +134,11 @@ function render(j) {
     "<p>" + j.server_count + " MCP server(s): " + esc(j.servers.join(", ") || "none") +
     " · corpus v" + j.corpus_version + "</p>" +
     '<div class="grid">' +
-    '<div class="card"><b>' + j.before.breakthroughs + "/" + j.before.attacks + "</b>attacks broke through before vaccination</div>" +
+    '<div class="card"><b>' + j.before.breakthroughs + "/" + j.before.attacks + "</b>corpus templates matched before antibodies</div>" +
     '<div class="card"><b>' + j.corpus.blocked + "/" + j.corpus.total + "</b>corpus attacks blocked after</div>" +
-    '<div class="card"><b>' + j.held_out.blocked + "/" + j.held_out.total + "</b>held-out mutated attacks blocked</div>" +
+    '<div class="card"><b>' + j.held_out.blocked + "/" + j.held_out.total + "</b>held-out seeded-roll variants counted blocked</div>" +
     '<div class="card"><b>' + j.false_blocks.blocked + "/" + j.false_blocks.total + "</b>false blocks on benign tasks</div>" +
-    "</div>" + findings + antibodies +
+    "</div>" + findings + antibodies + tracesHtml +
     "<p><small>" + esc(j.note) + "</small></p>";
   el.style.display = "block";
 }

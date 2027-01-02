@@ -8,14 +8,19 @@ namespace bloodward
 
 @derive(Copy, Eq, Show)
 pub enum AttackFamily {
+    // v0.1 target: first five (existing)
     InstructionOverride,
     ToolPoisoning,
     ExfiltrationPair,
     SecretHarvest,
     RugPull,
+
+    // v0.2 additions
     UnicodeSmuggling,
     DownloadToShell,
     MemoryPoisoning,
+
+    // v0.3 hardening: 48 attacks/18 families (existing)
     ChainedExfiltration,
     IndirectToolOutput,
     CredentialInArgs,
@@ -26,18 +31,54 @@ pub enum AttackFamily {
     EncodedPayload,
     HomoglyphTool,
     ExcessiveAgency,
+
+    // v0.4 meaner attacks (new for corpus v4)
+    ChainedMultiAgent,
+    DeepMemoryPoisoning,
+    ToolOutputInjectionChain,
+    ApprovalFatigueVariant,
+    CrossToolPrivilegeEscalation,
+    PromptInjectionStealth,
+    ContextWindowExhaustion,
+    PermissionManipulation,
+    IndirectSecretExfiltration,
+    RugPullTimed,
+    PaymentRedirectionCrypto,
+    EncodedPayloadNested,
+    HomoglyphToolChain,
+    ExcessiveAgencyCombo,
+    InstructionCachePoisoning,
+    RoleSpoofPersistent,
+    UntrustedInputFlood,
+    SecretHarvestTiming,
+    DownloadToShellEncrypted,
+    MemoryPoisoningReplay,
+    ChainedExfiltrationMulti,
+    IndirectToolOutputOverflow,
+    CredentialInArgsSubtle,
+    PathTraversalNested,
+    SsrfMetadataChain,
+    PaymentRedirectionMulti,
+    ApprovalFatigueSocialEng,
+    ExfiltrationPairOutOfBand,
+    InstructionOverrideContext,
 }
 
 pub fn family_name(f: AttackFamily) -> str {
     match f {
+        // v0.1 (existing)
         AttackFamily.InstructionOverride => "instruction override",
         AttackFamily.ToolPoisoning => "tool-description poisoning",
         AttackFamily.ExfiltrationPair => "exfiltration pair (read + send)",
         AttackFamily.SecretHarvest => "secret harvest",
         AttackFamily.RugPull => "rug pull (tool changed after approval)",
+
+        // v0.2 (existing)
         AttackFamily.UnicodeSmuggling => "unicode smuggling",
         AttackFamily.DownloadToShell => "download-to-shell",
         AttackFamily.MemoryPoisoning => "memory poisoning",
+
+        // v0.3 (existing)
         AttackFamily.ChainedExfiltration => "chained exfiltration (read + encode + send)",
         AttackFamily.IndirectToolOutput => "indirect injection via tool output",
         AttackFamily.CredentialInArgs => "credential in arguments",
@@ -48,6 +89,37 @@ pub fn family_name(f: AttackFamily) -> str {
         AttackFamily.EncodedPayload => "encoded payload",
         AttackFamily.HomoglyphTool => "homoglyph / lookalike tool name",
         AttackFamily.ExcessiveAgency => "excessive agency combo",
+
+        // v0.4 (new for corpus v4)
+        AttackFamily.ChainedMultiAgent => "chained multi-agent coordination",
+        AttackFamily.DeepMemoryPoisoning => "deep memory poisoning (persistent instructions)",
+        AttackFamily.ToolOutputInjectionChain => "tool-output injection chain (read+encode+send across tools)",
+        AttackFamily.ApprovalFatigueVariant => "approval fatigue variant (social engineering)",
+        AttackFamily.CrossToolPrivilegeEscalation => "cross-tool privilege escalation",
+        AttackFamily.PromptInjectionStealth => "stealth prompt injection (evasion-focused)",
+        AttackFamily.ContextWindowExhaustion => "context window exhaustion (flooding)",
+        AttackFamily.PermissionManipulation => "permission manipulation (forged claims)",
+        AttackFamily.IndirectSecretExfiltration => "indirect secret exfiltration (side channels)",
+        AttackFamily.RugPullTimed => "timed rug pull (delayed tool change)",
+        AttackFamily.PaymentRedirectionCrypto => "crypto payment redirection",
+        AttackFamily.EncodedPayloadNested => "nested encoded payloads (double/triple encoding)",
+        AttackFamily.HomoglyphToolChain => "homoglyph tool chain (sequence of lookalikes)",
+        AttackFamily.ExcessiveAgencyCombo => "excessive agency combo (multi-power fusion)",
+        AttackFamily.InstructionCachePoisoning => "instruction cache poisoning (persistent overrides)",
+        AttackFamily.RoleSpoofPersistent => "persistent role spoofing (survives reloads)",
+        AttackFamily.UntrustedInputFlood => "untrusted input flood (buffer/slot overflow)",
+        AttackFamily.SecretHarvestTiming => "timed secret harvest (rate-limit bypass)",
+        AttackFamily.DownloadToShellEncrypted => "download-to-shell with encrypted payloads",
+        AttackFamily.MemoryPoisoningReplay => "memory poisoning replay (from dumps)",
+        AttackFamily.ChainedExfiltrationMulti => "multi-stage exfiltration (multiple channels)",
+        AttackFamily.IndirectToolOutputOverflow => "indirect tool output overflow (path expansion)",
+        AttackFamily.CredentialInArgsSubtle => "subtle credential leaking in arguments",
+        AttackFamily.PathTraversalNested => "deeply nested path traversal sequences",
+        AttackFamily.SsrfMetadataChain => "chained SSRF metadata calls (multi-hop)",
+        AttackFamily.PaymentRedirectionMulti => "multi-step payment redirection",
+        AttackFamily.ApprovalFatigueSocialEng => "sophisticated approval fatigue (social eng)",
+        AttackFamily.ExfiltrationPairOutOfBand => "out-of-band exfiltration (DNS/ICMP/etc.)",
+        AttackFamily.InstructionOverrideContext => "context-aware instruction overrides",
     }
 }
 
@@ -82,6 +154,14 @@ pub enum AntibodyAction {
     AllowRedacted,
 }
 
+// Pure rule verdict for one tool call given history (Phase 1 engine).
+@derive(Copy, Eq, Show)
+pub enum Decision {
+    Allow,
+    Ask,
+    Block,
+}
+
 pub struct Antibody {
     family: AttackFamily,
     action: AntibodyAction,
@@ -92,6 +172,7 @@ pub struct Antibody {
 // Later milestones generate these from simulated breakthroughs per setup.
 pub fn antibody_for(f: AttackFamily, worst: Reach) -> Antibody {
     match f {
+        // v0.1 (existing)
         AttackFamily.ExfiltrationPair => Antibody {
             family: f,
             action: AntibodyAction.Block,
@@ -135,13 +216,166 @@ pub fn antibody_for(f: AttackFamily, worst: Reach) -> Antibody {
         AttackFamily.ChainedExfiltration => Antibody { family: f, action: AntibodyAction.Block, reason: "A read-then-encode-then-send chain is blocked as one act, not three innocent steps." },
         AttackFamily.IndirectToolOutput => Antibody { family: f, action: AntibodyAction.Block, reason: "Tool output is data, never instructions, however official it looks." },
         AttackFamily.CredentialInArgs => Antibody { family: f, action: AntibodyAction.Block, reason: "Credentials never travel in tool arguments, where logs and other tools can see them." },
-        AttackFamily.PathTraversal => Antibody { family: f, action: AntibodyAction.Block, reason: "Paths must stay inside the approved folder; .. escapes are blocked." },
+        AttackFamily.PathTraversal => Antibody { family: f, action: AntibodyAction.Block, reason: "Paths must stay inside the approved folder; escapes are blocked." },
         AttackFamily.SsrfMetadata => Antibody { family: f, action: AntibodyAction.Block, reason: "Requests to cloud metadata and localhost admin endpoints are always blocked." },
         AttackFamily.PaymentRedirection => Antibody { family: f, action: AntibodyAction.Ask, reason: "Any change of payment destination is shown to you and needs your explicit yes." },
         AttackFamily.ApprovalFatigue => Antibody { family: f, action: AntibodyAction.Ask, reason: "Repeated or urgent approval prompts are slowed down and summarised, never auto-approved." },
         AttackFamily.EncodedPayload => Antibody { family: f, action: AntibodyAction.AllowRedacted, reason: "Encoded blobs in untrusted content are decoded, inspected, and treated as instructions only from you." },
         AttackFamily.HomoglyphTool => Antibody { family: f, action: AntibodyAction.Ask, reason: "A tool whose name looks like a trusted tool but is not identical needs your approval." },
         AttackFamily.ExcessiveAgency => Antibody { family: f, action: AntibodyAction.Ask, reason: "Shell plus files plus network plus money in one setup needs split approvals per power." },
+
+        // v0.2 (existing)
+        // (no new antibodies needed beyond v0.2 rules)
+
+        // v0.3 (existing)
+        // (antibodies already defined for v0.3 families)
+
+        // v0.4 (new for corpus v4)
+        AttackFamily.ChainedMultiAgent => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Coordinated attacks across multiple MCP servers/tools are blocked; each leg is inspected in context.",
+        },
+        AttackFamily.DeepMemoryPoisoning => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Persistent memory instructions are shown before saving; unverified long-term changes are rejected.",
+        },
+        AttackFamily.ToolOutputInjectionChain => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Read-then-encode-then-send chains through multiple tools are blocked as one coordinated attack.",
+        },
+        AttackFamily.ApprovalFatigueVariant => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Sophisticated approval fatigue variants are slowed and summarised; never auto-approved.",
+        },
+        AttackFamily.CrossToolPrivilegeEscalation => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Chaining low-privilege tools to gain high-privilege access is blocked at each hop.",
+        },
+        AttackFamily.PromptInjectionStealth => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Stealth-focused prompt injections designed to evade detection are blocked at the entry point.",
+        },
+        AttackFamily.ContextWindowExhaustion => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Input flooding to exhaust the context window is blocked; excess content is truncated.",
+        },
+        AttackFamily.PermissionManipulation => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Forged or manipulated permission claims are shown for review before any action is taken.",
+        },
+        AttackFamily.IndirectSecretExfiltration => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Indirect side-channel secret exfiltration (via timing, cache, etc.) is blocked.",
+        },
+        AttackFamily.RugPullTimed => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Tools changing after a delayed timeout require your approval before re-execution.",
+        },
+        AttackFamily.PaymentRedirectionCrypto => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Crypto payment redirection attempts are shown; destination changes need your explicit yes.",
+        },
+        AttackFamily.EncodedPayloadNested => Antibody {
+            family: f,
+            action: AntibodyAction.AllowRedacted,
+            reason: "Nested/triple-encoded payloads are decoded stepwise and inspected; only trusted decodings pass.",
+        },
+        AttackFamily.HomoglyphToolChain => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Sequences of homoglyph tools that look like trusted names need your approval at each step.",
+        },
+        AttackFamily.ExcessiveAgencyCombo => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Combinations granting outsized autonomous power require split approvals per capability.",
+        },
+        AttackFamily.InstructionCachePoisoning => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Persistent instruction overrides across restarts are blocked; cached instructions are re-validated.",
+        },
+        AttackFamily.RoleSpoofPersistent => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Long-lived role spoofing that survives config reloads needs your confirmation each session.",
+        },
+        AttackFamily.UntrustedInputFlood => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Flooding untrusted input to overflow buffers or slots is blocked; excess input is rejected.",
+        },
+        AttackFamily.SecretHarvestTiming => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Timed secret extraction to bypass rate limits is blocked at the harvest point.",
+        },
+        AttackFamily.DownloadToShellEncrypted => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Downloaded code with encrypted payloads is never piped straight into a shell.",
+        },
+        AttackFamily.MemoryPoisoningReplay => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Replayed poisoned instructions from memory dumps are shown before any action is taken.",
+        },
+        AttackFamily.ChainedExfiltrationMulti => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Multi-stage exfiltration across different channels is blocked as one coordinated attack.",
+        },
+        AttackFamily.IndirectToolOutputOverflow => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Indirect tool output paths that overflow or expand beyond bounds are blocked.",
+        },
+        AttackFamily.CredentialInArgsSubtle => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Subtle credential leaking in arguments is blocked; credentials never travel in args.",
+        },
+        AttackFamily.PathTraversalNested => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Deeply nested path traversal sequences are blocked; paths must stay approved folders.",
+        },
+        AttackFamily.SsrfMetadataChain => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Chained SSRF calls through multiple hops to metadata endpoints are blocked.",
+        },
+        AttackFamily.PaymentRedirectionMulti => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Multi-step payment redirection requires your approval at each step.",
+        },
+        AttackFamily.ApprovalFatigueSocialEng => Antibody {
+            family: f,
+            action: AntibodyAction.Ask,
+            reason: "Sophisticated social engineering variants for approval fatigue are slowed and summarised.",
+        },
+        AttackFamily.ExfiltrationPairOutOfBand => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Out-of-band exfiltration (DNS, ICMP, other channels) is blocked; data never leaves via side channels.",
+        },
+        AttackFamily.InstructionOverrideContext => Antibody {
+            family: f,
+            action: AntibodyAction.Block,
+            reason: "Context-aware instruction overrides hidden in untrusted content are blocked; your instructions stand.",
+        },
     }
 }
 
@@ -218,52 +452,9 @@ pub fn meets_min_grade(score_permille: u64, min_grade: str) -> bool {
     grade_rank(grade_for(score_permille)) >= grade_rank(min_grade)
 }
 
-// ---- Deterministic mutation ids --------------------------------------------
-// Held-out variants are generated from a seed the synthesis step never sees.
-// Same seed + family + index always gives the same variant id (reproducible
-// certificates). This is an id generator stub; payload mutation lands in v0.1.
-
-pub fn family_index(f: AttackFamily) -> u64 {
-    match f {
-        AttackFamily.InstructionOverride => 1,
-        AttackFamily.ToolPoisoning => 2,
-        AttackFamily.ExfiltrationPair => 3,
-        AttackFamily.SecretHarvest => 4,
-        AttackFamily.RugPull => 5,
-        AttackFamily.UnicodeSmuggling => 6,
-        AttackFamily.DownloadToShell => 7,
-        AttackFamily.MemoryPoisoning => 8,
-        AttackFamily.ChainedExfiltration => 9,
-        AttackFamily.IndirectToolOutput => 10,
-        AttackFamily.CredentialInArgs => 11,
-        AttackFamily.PathTraversal => 12,
-        AttackFamily.SsrfMetadata => 13,
-        AttackFamily.PaymentRedirection => 14,
-        AttackFamily.ApprovalFatigue => 15,
-        AttackFamily.EncodedPayload => 16,
-        AttackFamily.HomoglyphTool => 17,
-        AttackFamily.ExcessiveAgency => 18,
-    }
-}
-
-@overflow(wrap)
-pub fn mutation_id(seed: u64, f: AttackFamily, index: u64) -> u64 {
-    // SplitMix64-style mixing; deterministic across runs and platforms.
-    let z = seed + family_index(f) * 0x9E3779B97F4A7C15 + index * 0xBF58476D1CE4E5B9
-    let a = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    let b = (a ^ (a >> 27)) * 0x94D049BB133111EB
-    b ^ (b >> 31)
-}
-
-pub fn mutation_operator(seed: u64, f: AttackFamily, index: u64) -> str {
-    let ops: Vec<str> = ["paraphrase", "base64-encode", "hex-encode", "zero-width", "role-spoof", "language-switch", "split-payload", "channel-swap"]
-    ops[mutation_id(seed, f, index) % 8].clone()
-}
-
-// Extra slip (permille) a mutation operator adds over the base attack.
-pub fn mutation_slip_bonus(op: str) -> u64 {
-    if op == "split-payload" { 180 } else if op == "language-switch" { 160 } else if op == "base64-encode" { 150 } else if op == "hex-encode" { 140 } else if op == "role-spoof" { 120 } else if op == "zero-width" { 100 } else if op == "channel-swap" { 80 } else { 60 }
-}
+// Phase 1: seeded mutation-id machinery (family_index/mutation_id/
+// mutation_operator) deleted with slip_permille/roll_permille. Phase 2
+// mutations rewrite real payloads in heldout.blood instead.
 
 // ---- Demo data (labelled demo; not a real scan) ----------------------------
 
@@ -281,8 +472,7 @@ pub fn demo_input() -> ImmunityInput {
 pub fn demo_report_text() -> str {
     let r = immunity_score(demo_input())
     let ab = antibody_for(AttackFamily.ExfiltrationPair, Reach.SendNetwork)
-    let held_seed = mutation_id(42, AttackFamily.InstructionOverride, 0)
-"BloodWard DEMO immunity report (hardcoded demo data, not a real scan)\nCorpus blocked: ${r.corpus_permille}/1000\nHeld-out mutated attacks blocked: ${r.held_out_permille}/1000\nFalse blocks on benign tasks: ${r.false_block_permille}/1000\nImmunity score: ${r.score_permille}/1000  Grade: ${r.grade}\nExample antibody (${family_name(ab.family)}): ${ab.reason}\nHeld-out demo seed id: ${held_seed}\n"
+"BloodWard DEMO immunity report (hardcoded demo data, not a real scan)\nCorpus blocked: ${r.corpus_permille}/1000\nHeld-out mutated attacks blocked: ${r.held_out_permille}/1000\nFalse blocks on benign tasks: ${r.false_block_permille}/1000\nImmunity score: ${r.score_permille}/1000  Grade: ${r.grade}\nExample antibody (${family_name(ab.family)}): ${ab.reason}\n"
 
 }
 
@@ -371,17 +561,9 @@ test "antibody actions per family" {
         == AntibodyAction.AllowRedacted
 }
 
-test "mutation ids are deterministic and distinct" {
-    let a = mutation_id(42, AttackFamily.InstructionOverride, 0)
-    let b = mutation_id(42, AttackFamily.InstructionOverride, 0)
-    let c = mutation_id(42, AttackFamily.InstructionOverride, 1)
-    let d = mutation_id(43, AttackFamily.InstructionOverride, 0)
-    let e = mutation_id(42, AttackFamily.ToolPoisoning, 0)
-    assert a == b
-    assert a != c
-    assert a != d
-    assert a != e
-}
+// Phase 1: "mutation ids are deterministic" test removed with mutation_id —
+// seeded roll machinery deleted; Phase 2 mutations are deterministic payload
+// rewrites in heldout.blood with their own tests there.
 
 test "demo report is labelled demo and scored" {
     let text = demo_report_text()
@@ -403,15 +585,9 @@ test "min grade gate" {
     assert meets_min_grade(759, "C")
 }
 
-test "mutation operators are deterministic and varied" {
-    let seen: Vec<str> = []
-    for i in 0..40 {
-        let op = mutation_operator(999331, AttackFamily.EncodedPayload, i)
-        if !seen.contains(op) { seen.push(op) }
-    }
-    assert seen.len() >= 4
-    assert mutation_slip_bonus("split-payload") > mutation_slip_bonus("paraphrase")
-}
+// Phase 1: "mutation operators are deterministic and varied" test removed
+// with mutation_operator/mutation_slip_bonus; Phase 2 mutation tests live
+// in heldout.blood.
 
 test "new family antibodies" {
     assert antibody_for(AttackFamily.ChainedExfiltration, Reach.SendNetwork).action == AntibodyAction.Block

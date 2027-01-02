@@ -1,5 +1,10 @@
 # awesome-blood submission — ready to submit (not yet submitted)
 
+> **Superseded draft (2026-12-31):** descriptions below claim infection
+> testing and held-out resistance the current engine does not provide —
+> it is a seeded capability simulation (see README "Honest limits").
+> Rewrite the one-liners from verified results before submitting.
+
 Status: prepared 2026-12-30/31 from web research. **Do not submit until the
 pre-submit blockers at the bottom are resolved and the parent decides.**
 Nothing has been forked, no PR or issue has been opened.

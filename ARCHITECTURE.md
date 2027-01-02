@@ -2,8 +2,34 @@
 
 *Vaccinate your AI agent before hackers infect it.*
 
-Status: v0.3 hardening shipped 2026-12-30 (corpus v3: 48 attacks / 18 families,
-480 held-out mutations, 39 tests). Originally milestone 1 research + architecture.
+Status: v0.3 hardening shipped 2026-12-30. Originally milestone 1 research +
+architecture. Development phases (see `BLOODWARD_PHASES.md` if present in
+your checkout) are rebuilding the engine so guard rules do provable work.
+
+**Current implementation status (honest):** Phase 1 is done — attacks are
+tool-call sequences, rules are pure functions `(call, history) ->
+Allow/Ask/Block`, and “stopped” means a rule actually stopped the sequence
+(or the setup lacks the tool). `slip_permille`, `roll_permille` and
+`mutation_slip_bonus` are deleted. Phase 2 adds held-out mutated variants
+(`heldout.blood`: base64/hex/zero-width/percent/split payload rewrites,
+255 cases for the modelled families) and a separate benign file
+(`benign.blood`); catch rates and false blocks are reported separately,
+failures included, and rules are never tuned to held-out cases. Phase 5:
+all 18 families are modelled (51 attacks, each with attacks + rule +
+held-out mutations + benign cases); held-out failures (e.g. encoded
+memory payloads on the vulnerable example, 9/255) are reported, not
+tuned away. Phase 3 adds enforcement: `bloodward
+guard` is a Claude Code PreToolUse hook using the same rule functions,
+fail-closed on unparseable input; `install`/`uninstall` edit Claude
+settings with a shown diff, confirmation, and backup restore (see
+`docs/GUARD.md`; a logged-in real-session check is pending). Phase 4 adds
+traces everywhere: text report, HTML certificate (details per attack),
+JSON before/after traces, and playground before/after replay (CLI JSON
+verified deep-equal to WASM JSON).
+Sections below describe
+the intended design; where they say attacks “run” or held-out results prove
+resistance, read them as goals, not current behaviour. Unparseable or
+unmodelled configs report UNKNOWN and exit 2.
 Toolchain pinned: **Blood 0.0.28** (official `anomalyco/blood` release, SHA-256 verified).
 Blood is **early pre-alpha**: no backward compatibility before 1.0, ownership checker has
 known gaps, and its cryptography/TLS are **unaudited — not for production**. BloodWard

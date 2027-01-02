@@ -8,10 +8,56 @@ getting worse. Certificates always say "simulated immunity", never "safe".
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 Toolchain pinned to Blood 0.0.28 throughout; Apache-2.0.
 
+## [0.4.0] — 2026-12-31 (local release prepared; GitHub publish pending)
+
+Provable guard-rule engine (Phases 0–5 of the build plan). Scores from
+0.3.0 are **not comparable**: 0.3.0 used seeded rolls against slip rates;
+0.4.0 simulates tool-call sequences through pure rule functions.
+
+### Added
+- Phase 0 fixes: invalid/missing `--min-grade` exits 2; unparseable or
+  unmodelled configs report UNKNOWN and exit 2 (never a grade); Linux/macOS
+  home paths score identically; secrets in HTTP `headers` detected by name
+  (values never printed); playground uses exported `blood_alloc`/`blood_free`.
+- Phase 1: attacks are tool-call sequences (tool, arguments, input origin);
+  rules are pure functions `(call, history) -> Allow/Ask/Block`; “stopped”
+  means a rule actually stopped the sequence. `slip_permille`,
+  `roll_permille`, `mutation_slip_bonus` deleted.
+- Phase 2: held-out mutations rewrite real payloads (base64, hex,
+  zero-width, percent/path tricks, split) in `heldout.blood`; benign tasks
+  in `benign.blood` run through the same rules; catch rates and failures
+  reported separately. Rules are never tuned to held-out cases.
+- Phase 3: `bloodward guard` (Claude Code PreToolUse hook, fail-closed),
+  `bloodward install` (shows diff, asks, backs up), `bloodward uninstall`
+  (restores backup). See `docs/GUARD.md`.
+- Phase 4: per-attack traces (steps, firing rule, or reach) in text, HTML
+  certificate (expandable), JSON before/after (`traces`), and playground
+  before/after replay. CLI JSON verified deep-equal to WASM JSON.
+- Phase 5: all 18 families modelled — 51 attacks, each with rule,
+  held-out mutations (255 cases), and benign counter-examples.
+
+### Verified
+- `blood check` ok, **64/64 tests passing**, lint clean (Blood 0.0.28).
+- Vulnerable example: **904/1000, Grade B** (50/51 reached before rules;
+  corpus stopped 51/51, held-out stopped 246/255 with 9 failures listed —
+  encoded memory-poisoning and zero-width variants; false blocks 2/19).
+  Safe example: **1000/1000, Grade A** (0/51 reached).
+- WASM: 100 consecutive Node runs stable (904/B on vulnerable), using
+  exported `blood_alloc`/`blood_free`.
+- Artifacts built locally: Linux x86_64 binary (584,800 bytes, SHA-256
+  `692bbb0b…`), WASM (312,787 bytes, SHA-256 `8be2ef9b…`), Docker image
+  `bloodward:0.4.0` builds and runs. Full hashes in `docs/RELEASE-v0.4.0.md`.
+- Windows/macOS native binaries **not** built here: cross-link fails
+  without the Windows SDK (`kernel32.lib` missing) / macOS linker. CI
+  workflow updated (gate expectations, guard smoke, SARIF upload) but
+  **not yet run on GitHub** (push pending). Real Claude Code session test
+  pending (local `claude` CLI not logged in).
+
 ## [0.3.0] — 2026-12-30
 
 Hardening release: corpus v3, stricter scoring, developer use cases.
-(Commits: `faae79d`, `bf7bc72`, `9d1187b`.)
+(Commits: `a58a7b2` v0.3 hardening, `e9379da` launch kit, `3512f05` CI
+workflow/WASM/mascot, `6710857` brand decision.)
 
 ### Added
 - Corpus v3: **48 attacks across 18 families** (up from 24 in v2), adding
@@ -58,9 +104,8 @@ Hardening release: corpus v3, stricter scoring, developer use cases.
 ## [0.2.0] — 2026-12-30
 
 Antibodies, certificate, held-out evaluation, and the browser playground.
-Shipped together with v0.1 in commit `93095e6`; WASM playground in `1be7cf8`;
-launch kit (README, Apache-2.0 licence, contributing guide, benchmark note)
-in `43f9e05`.
+Shipped together with v0.1 in commit `790c81c` (engine, antibodies,
+certificate, WASM playground, launch kit).
 
 ### Added
 - Antibody synthesis: per-setup guard rules (BLOCK / ASK / ALLOW+REDACT)
@@ -82,7 +127,8 @@ in `43f9e05`.
 ## [0.1.0] — 2026-12-30
 
 First engine: corpus, simulator, infection test, CLI. Architecture and
-toolchain skeleton in commit `d3498ce`; engine in `93095e6` (with v0.2).
+toolchain skeleton in commit `db0e3e6` (initial); engine in `790c81c`
+(with v0.2).
 
 ### Added
 - Attack corpus v1: 18 weakened attacks across the first families

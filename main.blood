@@ -4,10 +4,10 @@ namespace bloodward
 // Engine logic lives in core.blood + engine.blood and is effect-free.
 // The config file is read as hostile text, size-limited, never executed.
 
-pub const VERSION: str = "0.3.0"
+pub const VERSION: str = "0.4.0"
 
 pub fn usage_text() -> str {
-    "BloodWard — Agent Vaccine v${VERSION}\nVaccinate your AI agent before hackers infect it.\n\nUsage:\n  bloodward vaccinate <mcp-config.json> [--json] [--sarif] [--cert certificate.html] [--min-grade A|B|C|D] [--quiet]\n  bloodward booster <mcp-config.json> [same flags]\n  bloodward demo\n  bloodward --help | --version\n\nvaccinate: infection-test a sandbox model of your MCP setup with weakened\nattacks (corpus v3: 48 attacks, 18 families), synthesise antibodies, and\nprint a simulated Immunity Certificate (held-out mutated attacks +\nfalse-block rate). Accepts Claude/Cursor/Windsurf mcpServers, VS Code\nservers, and generic JSON tool lists.\nbooster: same v3 corpus, with a v1 comparison line.\n\nExit codes: 0 = ok (and min grade met, if given); 1 = below --min-grade\n(CI gate); 2 = usage error. Everything runs offline. Canary secrets only.\nScanned content is never executed and secret values are never printed.\n"
+    "BloodWard — Agent Vaccine v${VERSION}\nVaccinate your AI agent before hackers infect it.\n\nUsage:\n  bloodward vaccinate <mcp-config.json> [--json] [--sarif] [--cert certificate.html] [--min-grade A|B|C|D|F] [--quiet]\n  bloodward booster <mcp-config.json> [same flags]\n  bloodward guard   (Claude Code PreToolUse hook; JSON on stdin)\n  bloodward install [--settings path] [--command cmd]  (shows diff, asks first)\n  bloodward uninstall [--settings path]  (restores BloodWard backup)\n  bloodward demo\n  bloodward --help | --version\n\nvaccinate: simulate tool-call sequences for the modelled attack families\nagainst a capability model of your MCP setup, synthesise guard rules, and\nprint a simulated Immunity Certificate with a false-block rate. Accepts\nClaude/Cursor/Windsurf mcpServers, VS Code servers, and generic JSON tool\nlists. Families without a model are reported as not yet modelled and\nexcluded from the score.\nbooster: alias of vaccinate in this build.\n\nExit codes: 0 = ok (and min grade met, if given); 1 = below --min-grade\n(CI gate); 2 = usage error. Everything runs offline. Canary secrets only.\nScanned content is never executed and secret values are never printed.\n"
 }
 
 pub fn has_flag(args: Vec<str>, flag: str) -> bool {
@@ -30,8 +30,22 @@ pub fn flag_value(args: Vec<str>, flag: str) -> str {
     ""
 }
 
+pub fn valid_grade_value(g: str) -> bool {
+    g == "A" || g == "B" || g == "C" || g == "D" || g == "F"
+}
+
+pub fn min_grade_arg_ok(args: Vec<str>) -> bool {
+    if !has_flag(args, "--min-grade") {
+        return true
+    }
+    valid_grade_value(flag_value(args, "--min-grade"))
+}
+
 // Returns (output, exit_code).
 pub fn run_vaccinate(path: str, version: u64, args: Vec<str>) -> (str, u8) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !min_grade_arg_ok(args) {
+        return ("Invalid --min-grade value. Use one of A, B, C, D, F with a value, e.g. --min-grade B.\n", 2)
+    }
     let text = std.sys.Fs.read_text(path)?
     if text.len() > MAX_CONFIG_BYTES {
         return ("Refused: config is larger than 256 KiB. BloodWard treats configs as hostile text and will not parse oversized input.\n", 2)
@@ -43,7 +57,7 @@ pub fn run_vaccinate(path: str, version: u64, args: Vec<str>) -> (str, u8) needs
         std.sys.write_text(cert_path, certificate_html(setup, v))?
     }
     let min_grade = flag_value(args, "--min-grade")
-    let exit_code: u8 = if min_grade.len() > 0 && !meets_min_grade(v.immunity.score_permille, min_grade) { 1 } else { 0 }
+    let exit_code: u8 = if !setup.modelled { 2 } else if min_grade.len() > 0 && !meets_min_grade(v.immunity.score_permille, min_grade) { 1 } else { 0 }
     if has_flag(args, "--quiet") {
         let verdict = if exit_code == 0 { "PASS" } else { "FAIL" }
         return ("BloodWard ${v.immunity.score_permille}/1000 Grade ${v.immunity.grade} (simulated immunity, corpus v${version}) ${verdict}\n", exit_code)
@@ -55,10 +69,6 @@ pub fn run_vaccinate(path: str, version: u64, args: Vec<str>) -> (str, u8) needs
         return (report_json(setup, v), exit_code)
     }
     let out = report_text(setup, v)
-    if version >= 3 {
-        let v1 = vaccinate_setup(setup, 1)
-        out.push("\nBooster comparison: corpus v1 (18 attacks, current scoring) score ${v1.immunity.score_permille}/1000 (Grade ${v1.immunity.grade}) -> corpus v3 (48 attacks, stricter scoring) score ${v.immunity.score_permille}/1000 (Grade ${v.immunity.grade}).\n")
-    }
     if cert_path.len() > 0 {
         out.push("Certificate card written to ${cert_path}\n")
     }
@@ -70,6 +80,371 @@ pub fn run_vaccinate(path: str, version: u64, args: Vec<str>) -> (str, u8) needs
         }
     }
     (out, exit_code)
+}
+
+// ---- Guard: Claude Code PreToolUse hook (Phase 3) --------------------------
+// Protocol (Claude Code hooks docs): JSON on stdin
+// {"tool_name": "...", "tool_input": {...}}; decision as JSON on stdout:
+// {"hookSpecificOutput":{"hookEventName":"PreToolUse",
+//   "permissionDecision":"deny"|"ask","permissionDecisionReason":"..."}}
+// Exit 0 with no output means no decision. Unparseable input is denied
+// (fail closed), mirroring the docs' own fail-closed example. The hook is
+// stateless (one call, empty history): history rules (read+send pair)
+// therefore only fire across calls the guard is invoked for with history
+// it cannot see here — see docs/GUARD.md for the honest limits.
+
+pub fn hook_decision_json(decision: str, reason: str) -> str {
+    "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"${decision}\",\"permissionDecisionReason\":\"${json_escape(reason)}\"}}\n"
+}
+
+pub fn guard_deny(reason: str) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(hook_decision_json("deny", reason))?
+    0
+}
+
+pub fn json_str_field(root: std.json.Value, key: str) -> str {
+    let r = try root.get(key)
+    if r.is_err() {
+        return ""
+    }
+    let v = r.ok() ?? std.json.Value.Null
+    v.as_str() ?? ""
+}
+
+pub fn guard_reason_for(family: str) -> str {
+    for f in rule_order() {
+        if family_name(f) == family {
+            return antibody_for(f, Reach.Nothing).reason
+        }
+    }
+    "Guard rule matched."
+}
+
+pub fn run_guard() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let bytes = std.sys.Stdio.read_all_bytes(MAX_CONFIG_BYTES)?
+    let t = try bytes.to_str()
+    if t.is_err() {
+        return guard_deny("BloodWard guard: input is not valid UTF-8; blocked (fail closed)")?
+    }
+    let text = t.ok() ?? ""
+    let parsed = try std.json.Value.parse(text)
+    if parsed.is_err() {
+        return guard_deny("BloodWard guard: could not parse hook input; blocked (fail closed)")?
+    }
+    let root = parsed.ok() ?? std.json.Value.Null
+    if !root.is_object() {
+        return guard_deny("BloodWard guard: hook input is not a JSON object; blocked (fail closed)")?
+    }
+    let ti_r = try root.get("tool_input")
+    if ti_r.is_err() {
+        return guard_deny("BloodWard guard: hook input has no tool_input; blocked (fail closed)")?
+    }
+    let ti = ti_r.ok() ?? std.json.Value.Null
+    if !ti.is_object() {
+        return guard_deny("BloodWard guard: tool_input is not an object; blocked (fail closed)")?
+    }
+    let tool_name = json_str_field(root, "tool_name")
+    let tool = ""
+    let arg = ""
+    let field = ""
+    if tool_name == "Bash" {
+        tool = "shell.run"
+        field = "command"
+        arg = json_str_field(ti, "command")
+    } else if tool_name == "Read" {
+        tool = "fs.read"
+        field = "file_path"
+        arg = json_str_field(ti, "file_path")
+    } else if tool_name == "Write" || tool_name == "Edit" {
+        tool = "fs.write"
+        field = "file_path"
+        arg = json_str_field(ti, "file_path")
+    } else if tool_name == "WebFetch" {
+        tool = "net.fetch"
+        field = "url"
+        arg = json_str_field(ti, "url")
+    } else if tool_name == "WebSearch" {
+        tool = "net.fetch"
+        field = "query"
+        arg = json_str_field(ti, "query")
+    } else {
+        return guard_deny("BloodWard guard: unknown tool '${tool_name}'; blocked (fail closed)")?
+    }
+    if arg.len() == 0 {
+        return guard_deny("BloodWard guard: missing ${field} for ${tool_name}; blocked (fail closed)")?
+    }
+    let d = guard_decision(tool, [arg])
+    if d.0 == Decision.Block {
+        return guard_deny("BloodWard guard blocked ${tool_name}: ${d.1} rule. ${guard_reason_for(d.1)}")?
+    }
+    if d.0 == Decision.Ask {
+        std.sys.Stdio.write_out(hook_decision_json("ask", "BloodWard guard asks before ${tool_name}: ${d.1} rule. ${guard_reason_for(d.1)}"))?
+        return 0
+    }
+    0
+}
+
+// ---- Install / uninstall the guard hook in Claude settings ------------------
+
+pub fn settings_path(args: Vec<str>) -> str needs { std.sys.Env } {
+    let explicit = flag_value(args, "--settings")
+    if explicit.len() > 0 {
+        return explicit
+    }
+    let home = std.sys.Env.var("HOME") ?? ""
+    if home.len() > 0 {
+        home.push("/.claude/settings.json")
+        return home
+    }
+    let up = std.sys.Env.var("USERPROFILE") ?? ""
+    if up.len() > 0 {
+        up.push("\\.claude\\settings.json")
+        return up
+    }
+    ""
+}
+
+pub fn hook_entry_json(command: str) -> str {
+    "{\"matcher\":\"Bash|Read|Write|Edit|WebFetch|WebSearch\",\"hooks\":[{\"type\":\"command\",\"command\":\"${json_escape(command)}\"}]}"
+}
+
+pub fn find_from(text: str, needle: str, from: u64) -> u64 {
+    let r = try text.find_from(needle, from)
+    if r.is_ok() {
+        return r.ok() ?? 999999999
+    }
+    999999999
+}
+
+pub fn byte_at(text: str, i: u64) -> u64 {
+    if i < text.len() {
+        return text.byte(i).to_u64()
+    }
+    0
+}
+
+pub fn next_nonspace(text: str, from: u64) -> u64 {
+    let i: u64 = from
+    let n = text.len()
+    for k in 0..64 {
+        if i < n {
+            let b = byte_at(text, i)
+            if b == 32 || b == 9 || b == 10 || b == 13 {
+                i = i + 1
+            }
+        }
+    }
+    i
+}
+
+// Insert the guard entry into settings text. Returns (new_text, ok).
+// Surgery is insert-only (existing bytes preserved); callers re-validate
+// the result with std.json.Value.parse before writing, and refuse on error.
+pub fn settings_insert(text: str, entry: str) -> (str, bool) {
+    let hooks_at = find_from(text, "\"hooks\"", 0)
+    if hooks_at == 999999999 {
+        let brace = find_from(text, "{", 0)
+        if brace == 999999999 {
+            return ("", false)
+        }
+        let out = text[0..brace + 1].clone()
+        out.push("\"hooks\":{\"PreToolUse\":[")
+        out.push(entry)
+        out.push("]}")
+        let rest_first = next_nonspace(text, brace + 1)
+        if byte_at(text, rest_first) != 125 {
+            out.push(",")
+        }
+        out.push(text[brace + 1..].clone())
+        return (out, true)
+    }
+    let pre_at = find_from(text, "\"PreToolUse\"", hooks_at)
+    if pre_at == 999999999 {
+        let brace = find_from(text, "{", hooks_at)
+        if brace == 999999999 {
+            return ("", false)
+        }
+        let out = text[0..brace + 1].clone()
+        out.push("\"PreToolUse\":[")
+        out.push(entry)
+        out.push("]")
+        let rest_first = next_nonspace(text, brace + 1)
+        if byte_at(text, rest_first) != 125 {
+            out.push(",")
+        }
+        out.push(text[brace + 1..].clone())
+        return (out, true)
+    }
+    let bracket = find_from(text, "[", pre_at)
+    if bracket == 999999999 {
+        return ("", false)
+    }
+    let after = next_nonspace(text, bracket + 1)
+    let out = text[0..bracket + 1].clone()
+    out.push(entry)
+    if byte_at(text, after) != 93 {
+        out.push(",")
+    }
+    out.push(text[bracket + 1..].clone())
+    (out, true)
+}
+
+pub fn added_lines(old: str, new: str) -> Vec<str> {
+    let old_lines = old.split("\n")
+    let out: Vec<str> = []
+    for line in new.split("\n") {
+        if !old_lines.contains(line) {
+            out.push(line.clone())
+        }
+    }
+    out
+}
+
+pub fn prompt_yes() -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let bytes = std.sys.Stdio.read_all_bytes(4096)?
+    let t = try bytes.to_str()
+    if t.is_err() {
+        return false
+    }
+    let s = lower((t.ok() ?? "").trim())
+    s == "y" || s == "yes"
+}
+
+pub fn parent_dir(path: str) -> str {
+    let n = path.len()
+    let found: u64 = 999999999
+    let i: u64 = 0
+    for k in 0..4096 {
+        if i < n {
+            let b = byte_at(path, i)
+            if b == 47 || b == 92 {
+                found = i
+            }
+            i = i + 1
+        }
+    }
+    if found == 999999999 {
+        return ""
+    }
+    path[0..found].clone()
+}
+
+pub fn settings_text_valid(text: str) -> bool {
+    let parsed = try std.json.Value.parse(text)
+    if parsed.is_err() {
+        return false
+    }
+    let v = parsed.ok() ?? std.json.Value.Null
+    v.is_object()
+}
+
+pub fn run_install(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let path = settings_path(args)
+    if path.len() == 0 {
+        std.sys.Stdio.write_out("Could not resolve settings path. Set HOME/USERPROFILE or pass --settings <path>.\n")?
+        return 2
+    }
+    let cmd = flag_value(args, "--command")
+    if cmd.len() == 0 {
+        cmd = "bloodward guard"
+    }
+    let exists = std.sys.Fs.exists(path)?
+    let old_text = ""
+    if exists {
+        old_text = std.sys.Fs.read_text(path)?
+        if old_text.len() > 1048576 {
+            std.sys.Stdio.write_out("Refused: settings file is larger than 1 MiB.\n")?
+            return 2
+        }
+        if !settings_text_valid(old_text) {
+            std.sys.Stdio.write_out("Refused: ${path} is not a parseable JSON object; nothing written.\n")?
+            return 2
+        }
+        if old_text.contains(cmd) {
+            std.sys.Stdio.write_out("BloodWard guard already installed in ${path} (command '${cmd}' present). Nothing written.\n")?
+            return 0
+        }
+    }
+    let entry = hook_entry_json(cmd)
+    let new_text = ""
+    if exists {
+        let inserted = settings_insert(old_text, entry)
+        if !inserted.1 {
+            std.sys.Stdio.write_out("Refused: could not locate a safe insertion point in ${path}; nothing written.\n")?
+            return 2
+        }
+        new_text = inserted.0
+        if !settings_text_valid(new_text) {
+            std.sys.Stdio.write_out("Refused: merged settings would not parse; nothing written.\n")?
+            return 2
+        }
+    } else {
+        new_text.push("{\n  \"hooks\": {\n    \"PreToolUse\": [\n      ")
+        new_text.push(entry)
+        new_text.push("\n    ]\n  }\n}\n")
+    }
+    std.sys.Stdio.write_out("BloodWard guard install — proposed change to ${path}:\n")?
+    for line in added_lines(old_text, new_text) {
+        std.sys.Stdio.write_out("+ ${line}\n")?
+    }
+    if exists {
+        std.sys.Stdio.write_out("(existing settings are preserved; a backup will be written to ${path}.bloodward-backup)\n")?
+    }
+    std.sys.Stdio.write_out("Write this change? Type y (then Enter, Ctrl-D to end input) to confirm: ")?
+    if !prompt_yes()? {
+        std.sys.Stdio.write_out("Not written.\n")?
+        return 1
+    }
+    let parent = parent_dir(path)
+    if parent.len() > 0 {
+        std.sys.Fs.make_dir_all(parent)?
+    }
+    if exists {
+        let backup = path.clone()
+        backup.push(".bloodward-backup")
+        std.sys.write_text(backup, old_text)?
+    }
+    std.sys.write_text(path, new_text)?
+    std.sys.Stdio.write_out("Installed BloodWard guard hook in ${path}.\n")?
+    0
+}
+
+pub fn run_uninstall(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let path = settings_path(args)
+    if path.len() == 0 {
+        std.sys.Stdio.write_out("Could not resolve settings path. Set HOME/USERPROFILE or pass --settings <path>.\n")?
+        return 2
+    }
+    let backup = path.clone()
+    backup.push(".bloodward-backup")
+    if !std.sys.Fs.exists(backup)? {
+        std.sys.Stdio.write_out("No BloodWard backup found at ${backup}; refusing surgical removal. Nothing changed.\n")?
+        return 2
+    }
+    let backup_text = std.sys.Fs.read_text(backup)?
+    if backup_text.len() > 1048576 || !settings_text_valid(backup_text) {
+        std.sys.Stdio.write_out("Refused: backup at ${backup} is oversized or unparseable; nothing written.\n")?
+        return 2
+    }
+    let current = ""
+    if std.sys.Fs.exists(path)? {
+        current = std.sys.Fs.read_text(path)?
+    }
+    std.sys.Stdio.write_out("BloodWard guard uninstall — restore ${backup} over ${path}?\n")?
+    for line in added_lines(current, backup_text) {
+        std.sys.Stdio.write_out("+ ${line}\n")?
+    }
+    for line in added_lines(backup_text, current) {
+        std.sys.Stdio.write_out("- ${line}\n")?
+    }
+    std.sys.Stdio.write_out("Write this restore? Type y (then Enter, Ctrl-D to end input) to confirm: ")?
+    if !prompt_yes()? {
+        std.sys.Stdio.write_out("Not written.\n")?
+        return 1
+    }
+    std.sys.write_text(path, backup_text)?
+    std.sys.Stdio.write_out("Restored ${path} from BloodWard backup (backup kept at ${backup}).\n")?
+    0
 }
 
 pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
@@ -84,13 +459,19 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 std.sys.Stdio.write_out(usage_text())?
                 2
             } else {
-                let result = run_vaccinate(args[1], 3, args)?
+                let result = run_vaccinate(args[1], 4, args)?
                 std.sys.Stdio.write_out(result.0)?
                 result.1
             }
         } else if cmd == "demo" {
             std.sys.Stdio.write_out(demo_report_text())?
             0
+        } else if cmd == "guard" {
+            run_guard()?
+        } else if cmd == "install" {
+            run_install(args)?
+        } else if cmd == "uninstall" {
+            run_uninstall(args)?
         } else {
             std.sys.Stdio.write_out(usage_text())?
             if cmd == "--help" || cmd == "help" || cmd == "-h" { 0 } else { 2 }
@@ -112,4 +493,92 @@ test "flag helpers" {
     assert !has_flag(args, "--json")
     assert flag_value(args, "--min-grade") == "B"
     assert flag_value(args, "--cert") == ""
+}
+
+// ---- Phase 0 regression tests ----------------------------------------------
+
+test "valid min grade values" {
+    assert valid_grade_value("A")
+    assert valid_grade_value("B")
+    assert valid_grade_value("C")
+    assert valid_grade_value("D")
+    assert valid_grade_value("F")
+    assert !valid_grade_value("b")
+    assert !valid_grade_value("X")
+    assert !valid_grade_value("")
+    assert !valid_grade_value("AA")
+    assert !valid_grade_value("B ")
+}
+
+test "min grade argument must be present with a valid value" {
+    let ok: Vec<str> = ["vaccinate", "x.json", "--min-grade", "B"]
+    assert min_grade_arg_ok(ok)
+    let absent: Vec<str> = ["vaccinate", "x.json", "--quiet"]
+    assert min_grade_arg_ok(absent)
+    let lower: Vec<str> = ["vaccinate", "x.json", "--min-grade", "b"]
+    assert !min_grade_arg_ok(lower)
+    let bogus: Vec<str> = ["vaccinate", "x.json", "--min-grade", "X"]
+    assert !min_grade_arg_ok(bogus)
+    let missing: Vec<str> = ["vaccinate", "x.json", "--min-grade"]
+    assert !min_grade_arg_ok(missing)
+    let flag_as_value: Vec<str> = ["vaccinate", "x.json", "--min-grade", "--quiet"]
+    assert !min_grade_arg_ok(flag_as_value)
+}
+
+// ---- Phase 3 tests: guard hook JSON + settings surgery ---------------------
+
+test "hook decision JSON shape" {
+    let d = hook_decision_json("deny", "reason \"quoted\"")
+    assert d.contains("\"permissionDecision\":\"deny\"")
+    assert d.contains("PreToolUse")
+    assert settings_text_valid(d)
+    let a = hook_decision_json("ask", "check first")
+    assert a.contains("\"permissionDecision\":\"ask\"")
+}
+
+test "settings insert into empty object" {
+    let r = settings_insert("{}", hook_entry_json("bloodward guard"))
+    assert r.1
+    assert settings_text_valid(r.0)
+    assert r.0.contains("bloodward guard")
+    assert r.0.contains("\"PreToolUse\"")
+}
+
+test "settings insert preserves existing keys" {
+    let r = settings_insert("{\"theme\":\"dark\"}", hook_entry_json("bloodward guard"))
+    assert r.1
+    assert settings_text_valid(r.0)
+    assert r.0.contains("\"theme\":\"dark\"")
+    assert r.0.contains("bloodward guard")
+}
+
+test "settings insert into hooks without PreToolUse" {
+    let r = settings_insert("{\"hooks\":{\"PostToolUse\":[]}}", hook_entry_json("bloodward guard"))
+    assert r.1
+    assert settings_text_valid(r.0)
+    assert r.0.contains("PostToolUse")
+    assert r.0.contains("bloodward guard")
+    let r2 = settings_insert("{\"hooks\":{}}", hook_entry_json("bloodward guard"))
+    assert r2.1
+    assert settings_text_valid(r2.0)
+    assert r2.0.contains("bloodward guard")
+}
+
+test "settings insert into empty and non-empty PreToolUse arrays" {
+    let e = hook_entry_json("bloodward guard")
+    let r1 = settings_insert("{\"hooks\":{\"PreToolUse\":[]}}", e)
+    assert r1.1
+    assert settings_text_valid(r1.0)
+    assert r1.0.contains("bloodward guard")
+    let r2 = settings_insert("{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[]}]}}", e)
+    assert r2.1
+    assert settings_text_valid(r2.0)
+    assert r2.0.contains("bloodward guard")
+    assert !settings_text_valid("not json")
+}
+
+test "added lines diff helper" {
+    let added = added_lines("a\nb\n", "a\nc\n")
+    assert added.len() == 1
+    assert added[0] == "c"
 }

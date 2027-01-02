@@ -1,5 +1,9 @@
 # BloodWard v0.3.0 — release notes
 
+> **Historical notes:** these describe v0.3.0 as shipped. The engine was,
+> and remains, a seeded simulation (rolls against slip rates), not executed
+> attacks — see README "Honest limits" for the current honest status.
+
 **Vaccinate your AI agent before hackers infect it.**
 
 BloodWard is an offline agent-security tool written in

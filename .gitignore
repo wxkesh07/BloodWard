@@ -3,3 +3,4 @@ toolchain/
 build/
 *.o
 bloodward
+dist/

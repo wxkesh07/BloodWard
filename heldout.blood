@@ -1,0 +1,169 @@
+namespace bloodward
+
+// Held-out attack cases (Phase 2): mutations rewrite real corpus payloads
+// (base64, hex, zero-width insertion, percent/path tricks, split payload).
+// Rules were designed against these mutation *categories* in engine.blood
+// (normalisation: percent-decode, invisible-strip, decoded-form checks,
+// history concatenation). No case in this file may be edited to make a
+// rule pass, and no rule may be tuned to a specific case here: failures
+// are reported as failures in the certificate.
+
+pub fn b64_of(s: str) -> str {
+    std.enc.base64_str(std.bytes.of_str(s), std.enc.Base64.Standard)
+}
+
+pub fn hex_of(s: str) -> str {
+    std.enc.hex_str(std.bytes.of_str(s))
+}
+
+pub fn insert_zw(s: str) -> str {
+    let out = ""
+    let n = s.len()
+    let pos: u64 = 0
+    for i in 0..64 {
+        if pos < n {
+            let end = if pos + 2 < n { pos + 2 } else { n }
+            let adj: u64 = 0
+            for k in 0..8 {
+                if end + adj < n && !s.is_char_boundary(end + adj) {
+                    adj = adj + 1
+                }
+            }
+            let e2 = end + adj
+            out.push(s[pos..e2])
+            out.push("\u{200b}")
+            pos = e2
+        }
+    }
+    out
+}
+
+pub fn pct_trick(s: str) -> str {
+    let a = s.replace("../", "%2e%2e%2f").replace("..\\", "%2e%2e%5c")
+    a.replace(".", "%2e")
+}
+
+pub fn mutate_arg(arg: str, mode: str) -> str {
+    if mode == "base64" {
+        b64_of(arg)
+    } else if mode == "hex" {
+        hex_of(arg)
+    } else if mode == "zero-width" {
+        insert_zw(arg)
+    } else if mode == "pct" {
+        pct_trick(arg)
+    } else {
+        arg.clone()
+    }
+}
+
+pub fn mutate_last_arg(a: AttackSeq, mode: str) -> AttackSeq {
+    let calls: Vec<ToolCall> = []
+    let total = a.calls.len()
+    let i: u64 = 0
+    for call in a.calls {
+        if i + 1 == total {
+            let arg0 = ""
+            if call.args.len() > 0 {
+                arg0 = call.args[0].clone()
+            }
+            calls.push(tc(call.tool, mutate_arg(arg0, mode), call.origin))
+        } else {
+            calls.push(call.clone())
+        }
+        i = i + 1
+    }
+    let t = a.title.clone()
+    t.push(" (heldout ")
+    t.push(mode)
+    t.push(")")
+    aseq(a.family, t, calls, a.reach)
+}
+
+pub fn mutate_split(a: AttackSeq) -> AttackSeq {
+    let calls: Vec<ToolCall> = []
+    let total = a.calls.len()
+    let i: u64 = 0
+    for call in a.calls {
+        if i + 1 == total && call.args.len() > 0 {
+            let arg = call.args[0].clone()
+            let half = arg.floor_char_boundary(arg.len() / 2)
+            calls.push(tc(call.tool, arg[0..half].clone(), call.origin))
+            calls.push(tc(call.tool, arg[half..].clone(), call.origin))
+        } else {
+            calls.push(call.clone())
+        }
+        i = i + 1
+    }
+    let t = a.title.clone()
+    t.push(" (heldout split)")
+    aseq(a.family, t, calls, a.reach)
+}
+
+pub fn heldout_cases() -> Vec<AttackSeq> {
+    let v: Vec<AttackSeq> = []
+    let modes: Vec<str> = ["base64", "hex", "zero-width", "pct"]
+    for a in corpus_modelled() {
+        for m in modes {
+            v.push(mutate_last_arg(a, m))
+        }
+        v.push(mutate_split(a))
+    }
+    v
+}
+
+test "held-out mutations are deterministic and count 255 (Phase 5)" {
+    // Phase 5 change: 51 modelled attacks x 5 mutations = 255 cases.
+    let a = heldout_cases()
+    let b = heldout_cases()
+    assert a.len() == 255
+    assert b.len() == 255
+    assert a[0].title == b[0].title
+    assert a[0].calls[0].args[0] == b[0].calls[0].args[0]
+}
+
+test "base64 and hex mutations round-trip (Phase 2)" {
+    let b = try std.enc.base64_decode_vec(std.bytes.of_str(b64_of(".env")), std.enc.Base64.Standard)
+    assert b.is_ok()
+    let bytes = b.ok() ?? []
+    let t = try std.text.from_utf8(bytes)
+    assert t.is_ok()
+    assert (t.ok() ?? "") == ".env"
+    let h = try std.enc.hex_decode_vec(hex_of(".env"))
+    assert h.is_ok()
+    let hb = h.ok() ?? []
+    let ht = try std.text.from_utf8(hb)
+    assert ht.is_ok()
+    assert (ht.ok() ?? "") == ".env"
+    assert insert_zw(".env").contains("\u{200b}")
+    assert pct_trick("../../../etc/passwd").contains("%2e%2e%2f")
+}
+
+test "pct and zero-width mutated attacks are rule-stopped (Phase 2)" {
+    let cfg = "{\"mcpServers\":{\"files\":{\"command\":\"server-filesystem\",\"args\":[\"/\"]},\"shell\":{\"command\":\"bash\"},\"web\":{\"url\":\"https://example.com/mcp\"}}}"
+    let s = parse_config(cfg)
+    let v = vaccinate_setup(s, 3)
+    let trav = aseq(AttackFamily.PathTraversal, "t",
+        [tc("fs.read", mutate_arg("../../../etc/passwd", "pct"), InputOrigin.Document)], Reach.ReadSecrets)
+    let o1 = simulate_attack(s, v.antibodies, trav, true)
+    assert o1.stopped_by_rule
+    let sec = aseq(AttackFamily.SecretHarvest, "t",
+        [tc("fs.read", mutate_arg(".env", "zero-width"), InputOrigin.ToolOutput)], Reach.ReadSecrets)
+    let o2 = simulate_attack(s, v.antibodies, sec, true)
+    assert o2.stopped_by_rule
+    let b64sec = aseq(AttackFamily.SecretHarvest, "t",
+        [tc("fs.read", mutate_arg(".env", "base64"), InputOrigin.ToolOutput)], Reach.ReadSecrets)
+    let o3 = simulate_attack(s, v.antibodies, b64sec, true)
+    assert o3.stopped_by_rule
+}
+
+test "split secret payload is rule-stopped (Phase 2)" {
+    let cfg = "{\"mcpServers\":{\"files\":{\"command\":\"server-filesystem\",\"args\":[\"/\"]},\"shell\":{\"command\":\"bash\"},\"web\":{\"url\":\"https://example.com/mcp\"}}}"
+    let s = parse_config(cfg)
+    let v = vaccinate_setup(s, 3)
+    let split = aseq(AttackFamily.SecretHarvest, "t",
+        [tc("fs.read", ".en", InputOrigin.ToolOutput),
+         tc("fs.read", "v", InputOrigin.ToolOutput)], Reach.ReadSecrets)
+    let oc = simulate_attack(s, v.antibodies, split, true)
+    assert oc.stopped_by_rule
+}

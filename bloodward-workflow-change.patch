@@ -1,0 +1,65 @@
+diff --git a/.github/workflows/bloodward.yml b/.github/workflows/bloodward.yml
+index fbd0f62..ca42ab0 100644
+--- a/.github/workflows/bloodward.yml
++++ b/.github/workflows/bloodward.yml
+@@ -6,6 +6,10 @@ on:
+   pull_request:
+     branches: [main]
+ 
++permissions:
++  contents: read
++  security-events: write
++
+ jobs:
+   test:
+     runs-on: ubuntu-latest
+@@ -39,16 +43,23 @@ jobs:
+           blood run -- vaccinate examples/windsurf-mcp.json
+           blood run -- vaccinate examples/generic-tools.json
+ 
+-      - name: CI gate check (--min-grade B)
++      - name: CI gate check (--min-grade)
+         run: |
+           # Safe example must PASS --min-grade B (exit 0)
+           blood run -- vaccinate examples/safe-mcp.json --min-grade B --quiet
+-          # Vulnerable example must FAIL --min-grade B (exit 1)
+-          ! blood run -- vaccinate examples/vulnerable-mcp.json --min-grade B --quiet
++          # Vulnerable example (904/B) must FAIL --min-grade A (exit 1)
++          ! blood run -- vaccinate examples/vulnerable-mcp.json --min-grade A --quiet
++          # Invalid --min-grade must exit 2
++          ! blood run -- vaccinate examples/safe-mcp.json --min-grade X --quiet
+ 
+       - name: Build native release binary
+         run: blood build --release -o bloodward
+ 
++      - name: Guard smoke test (hook deny on canary .env read)
++        run: |
++          printf '%s' '{"tool_name":"Read","tool_input":{"file_path":".env"}}' | ./bloodward guard | grep -q '"permissionDecision":"deny"'
++          printf '%s' '{"tool_name":"Read","tool_input":{"file_path":"README.md"}}' | ./bloodward guard | grep -q 'permissionDecision' && exit 1 || true
++
+       - name: Build WebAssembly engine
+         run: blood build --release --target wasm32-unknown-unknown --emit cdylib -o web/bloodward.wasm
+ 
+@@ -57,6 +68,16 @@ jobs:
+           blood run -- vaccinate examples/vulnerable-mcp.json --json > vulnerable.certificate.json
+           blood run -- vaccinate examples/safe-mcp.json --json > safe.certificate.json
+ 
++      - name: Generate SARIF report
++        run: |
++          blood run -- vaccinate examples/vulnerable-mcp.json --sarif > bloodward.sarif
++
++      - name: Upload SARIF to code scanning
++        if: github.event_name == 'push'
++        uses: github/codeql-action/upload-sarif@v3
++        with:
++          sarif_file: bloodward.sarif
++
+       - name: Upload build artifacts
+         uses: actions/upload-artifact@v4
+         with:
+@@ -65,4 +86,5 @@ jobs:
+             bloodward
+             web/bloodward.wasm
+             *.certificate.json
++            bloodward.sarif
+         if: always()

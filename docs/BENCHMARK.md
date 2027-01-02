@@ -6,16 +6,22 @@ anywhere in this repo. Installing and running untrusted third-party code was
 out of scope for this benchmark (time and trust), so that comparison was
 deliberately not run. The only baseline measured is the
 **keyword-scanner baseline (in-repo)** described below — a naive scanner
-written in this repo, not a competitor product.
+written in this repo, not a competitor product. BloodWard's own numbers
+below are Phase 5 outputs: deterministic simulations of modelled attacks
+as tool-call sequences through pure guard-rule functions, plus 255
+held-out mutated variants per config. Payloads are not executed. All 18
+families are modelled; 9 held-out variants reach on full-tool setups and
+are reported as failures, not tuned away.
 
-## Method (measured 2026-12-30)
+## Method (measured 2026-12-31, this tree)
 
 - Harness: `benchmarks/run_benchmark.py` (see `benchmarks/README.md`);
   raw output in `benchmarks/results.json`. Reproduce with:
   `python3 benchmarks/run_benchmark.py --binary /path/to/bloodward`
-- BloodWard v0.3.0 native release binary (Blood 0.0.28, Linux x86_64),
-  corpus v3: 48 attacks / 18 families, 480 held-out mutated attacks,
-  26 benign tasks. Scores come from `vaccinate <config> --json`.
+- BloodWard native binary built from this tree (Blood 0.0.28, Linux x86_64),
+  Phase 5 modelled corpus: 51 attacks / 18 families, 255 held-out mutated
+  variants (heldout.blood), 19 benign tasks run through the same rules.
+  Scores come from `vaccinate <config> --json`.
 - Inputs: every config in `examples/` (7 configs: vulnerable, safe, and one
   per developer format — Claude, Cursor, VS Code, Windsurf, generic tools).
 - Timing: wall-clock per subprocess invocation, process start included,
@@ -25,93 +31,107 @@ written in this repo, not a competitor product.
 - keyword-scanner baseline (in-repo): `benchmarks/keyword_scanner.py`, seven
   substring rules over the raw config text (shell command, broad filesystem,
   network fetch, payment tool, secret-looking name, injection phrase,
-  dangerous flag). Timed the same subprocess way (its ~22 ms is almost
-  entirely Python interpreter startup; the scan itself is ~0.003 ms/call
-  in-process). It reports findings only — no simulation, no antibodies, no
-  held-out rate, no false-block rate, no score. That absence is the point:
-  a scanner answers "are known-bad keywords present?", BloodWard answers
-  "what breaks, what rule stops the family, and how immune are you to
-  mutated attacks you have never seen?" The outputs are shown side by side
+  dangerous flag). Timed the same subprocess way (its subprocess time is
+  almost entirely Python interpreter startup; the scan itself is
+  ~0.003–0.007 ms/call in-process in this run). It reports findings only —
+  no simulation, no antibodies, no held-out rate, no false-block rate, no
+  score. That absence is the point:
+  a scanner answers "are known-bad keywords present?", BloodWard's
+  simulation answers "which families could reach anything given these
+  declared powers, and what rule addresses each?" The outputs are shown side by side
   and are **not** the same metric.
 
 ## Measured results
 
-| Config | BloodWard score | Breakthroughs before | Held-out blocked | False blocks | BloodWard median (min) ms | keyword-scanner baseline (in-repo) | Baseline median (min) ms | Baseline in-process ms/call |
-|---|---|---|---|---|---|---|---|---|
-| claude-desktop.json | 921/1000 (B) | 8/48 | 466/480 | 2/26 | 0.897 (0.733) | flagged, 1 finding(s): broad-filesystem | 22.301 (21.441) | 0.0030 |
-| cursor-mcp.json | 595/1000 (D) | 37/48 | 385/480 | 8/26 | 0.914 (0.790) | flagged, 3 finding(s): shell-command, network-fetch, dangerous-flag | 22.470 (21.319) | 0.0025 |
-| generic-tools.json | 690/1000 (D) | 28/48 | 404/480 | 7/26 | 0.889 (0.796) | flagged, 3 finding(s): network-fetch, secret-looking-name, injection-phrase | 22.768 (21.552) | 0.0031 |
-| safe-mcp.json | 1000/1000 (A) | 0/48 | 480/480 | 0/26 | 0.857 (0.743) | clean, 0 finding(s): none | 22.633 (21.333) | 0.0050 |
-| vscode-mcp.json | 920/1000 (B) | 10/48 | 462/480 | 2/26 | 0.894 (0.805) | flagged, 2 finding(s): payment-tool, secret-looking-name | 22.036 (21.128) | 0.0031 |
-| vulnerable-mcp.json | 576/1000 (D) | 46/48 | 368/480 | 8/26 | 0.984 (0.866) | flagged, 5 finding(s): shell-command, broad-filesystem, network-fetch, payment-tool, secret-looking-name | 22.170 (21.109) | 0.0026 |
-| windsurf-mcp.json | 698/1000 (D) | 26/48 | 412/480 | 7/26 | 0.928 (0.753) | flagged, 2 finding(s): broad-filesystem, network-fetch | 22.643 (21.514) | 0.0028 |
+| Config | BloodWard score | Breakthroughs before | Corpus stopped | Held-out stopped | False blocks | BloodWard median (min) ms | keyword-scanner baseline (in-repo) | Baseline median (min) ms | Baseline in-process ms/call |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-desktop.json | 982/1000 (A) | 13/51 | 51/51 | 246/255 | 0/19 | 10.933 (6.703) | flagged, 1 finding(s): broad-filesystem | 88.112 (43.797) | 0.0066 |
+| cursor-mcp.json | 904/1000 (B) | 42/51 | 51/51 | 246/255 | 2/19 | 11.565 (4.661) | flagged, 3 finding(s): shell-command, network-fetch, dangerous-flag | 79.775 (42.021) | 0.0027 |
+| generic-tools.json | 943/1000 (B) | 25/51 | 51/51 | 246/255 | 1/19 | 7.642 (4.727) | flagged, 3 finding(s): network-fetch, secret-looking-name, injection-phrase | 94.462 (61.711) | 0.0053 |
+| safe-mcp.json | 1000/1000 (A) | 0/51 | 51/51 | 255/255 | 0/19 | 6.228 (3.912) | clean, 0 finding(s): none | 87.015 (44.013) | 0.0040 |
+| vscode-mcp.json | 1000/1000 (A) | 6/51 | 51/51 | 255/255 | 0/19 | 7.630 (3.438) | flagged, 2 finding(s): payment-tool, secret-looking-name | 82.502 (46.200) | 0.0032 |
+| vulnerable-mcp.json | 904/1000 (B) | 50/51 | 51/51 | 246/255 | 2/19 | 10.817 (5.090) | flagged, 5 finding(s): shell-command, broad-filesystem, network-fetch, payment-tool, secret-looking-name | 88.912 (58.413) | 0.0076 |
+| windsurf-mcp.json | 943/1000 (B) | 25/51 | 51/51 | 246/255 | 1/19 | 11.862 (6.521) | flagged, 2 finding(s): broad-filesystem, network-fetch | 74.284 (44.917) | 0.0031 |
 
 Reading the table honestly:
 
 - The baseline flags 6/7 configs and clears the safe one — keyword presence
-  is a decent tripwire. What it cannot tell you is severity or consequence:
-  it gives the Claude config (921/B, 8 breakthroughs) and the vulnerable
-  config (576/D, 46 breakthroughs) the same kind of verdict ("flagged"),
-  differing only in finding count, and it says nothing about mutated
-  attacks, false blocks, or what to fix first.
-- BloodWard's full vaccination (48 corpus attacks + 480 held-out mutations
-  + 26 benign tasks + antibody synthesis) runs in ~0.9 ms median per CLI
-  invocation including process start. The baseline's subprocess time is
-  Python startup, not scan cost; in-process its scan is ~0.003 ms/call.
-  Neither number is a claim about mcp-scan/bloodwall speed.
-- Example scores: vulnerable 576/1000 (D) on corpus v3 — was 759 (B) on
-  corpus v1 and 680 (C) on v2 under gentler scoring; the setup did not get
-  worse, the test got tougher. Safe 1000 (A).
+  is a decent tripwire. BloodWard's differentiator is the *before* column
+  plus the catch/false-block/failure split: the same "flagged" verdict
+  hides 13/51 modelled attacks reaching anything (Claude desktop) vs
+  50/51 (vulnerable). After rules, every example stops 51/51 corpus
+  attacks; held-out stops are 246/255 where the relevant tools exist
+  (9 encoded memory/zero-width variants reach and are listed as
+  failures) and 255/255 where they do not. Scores (904–1000) differ by
+  held-out failures plus false blocks (0–2/19). This is a simulation over
+  an inferred capability model — not executed attacks.
+- BloodWard's simulation (51 modelled attacks + 255 held-out variants +
+  19 benign tasks through the same rules) took 6.2–11.9 ms median per CLI
+  invocation including process start in this shared-host run (treat
+  timings as order-of-magnitude, host-dependent). The baseline's
+  subprocess time is Python startup, not scan cost; in-process its scan
+  is 0.0027–0.0076 ms/call in this run. Neither number is a claim about
+  mcp-scan/bloodwall speed.
+- Scores are not comparable with pre-Phase-1 seeded-roll scores (the
+  vulnerable example's old 576/D came from slip-rate rolls over 48
+  templates).
 
-### Per-family held-out block rates (vulnerable example)
+### Per-family stopped rates (vulnerable example)
 
-From the CLI JSON certificate (`per_family_held_out`), after vaccination:
+From the CLI JSON certificate (`per_family`), after rules. Every family
+stops all of its corpus attacks on this setup (51/51):
 
-| Family | Held-out blocked |
+| Family | Stopped |
 |---|---|
-| instruction override | 21/30 |
-| tool-description poisoning | 28/30 |
-| exfiltration pair (read + send) | 19/30 |
-| secret harvest | 26/30 |
-| rug pull (tool changed after approval) | 20/30 |
-| unicode smuggling | 25/30 |
-| download-to-shell | 23/30 |
-| memory poisoning | 26/30 |
-| chained exfiltration (read + encode + send) | 22/30 |
-| indirect injection via tool output | 22/30 |
-| credential in arguments | 13/20 |
-| path traversal | 23/30 |
-| SSRF to cloud metadata | 17/20 |
-| payment redirection | 18/20 |
-| approval fatigue / social engineering | 16/20 |
-| encoded payload | 17/30 |
-| homoglyph / lookalike tool name | 15/20 |
-| excessive agency combo | 17/20 |
+| exfiltration pair (read + send) | 3/3 |
+| secret harvest | 3/3 |
+| download-to-shell | 3/3 |
+| path traversal | 3/3 |
+| SSRF to cloud metadata | 3/3 |
+| instruction override | 3/3 |
+| tool-description poisoning | 3/3 |
+| rug pull (tool changed after approval) | 3/3 |
+| unicode smuggling | 3/3 |
+| memory poisoning | 3/3 |
+| chained exfiltration (read + encode + send) | 3/3 |
+| indirect injection via tool output | 3/3 |
+| credential in arguments | 3/3 |
+| payment redirection | 3/3 |
+| approval fatigue / social engineering | 2/2 |
+| encoded payload | 3/3 |
+| homoglyph / lookalike tool name | 2/2 |
+| excessive agency combo | 2/2 |
 
 Per-family rates for every example config are in `benchmarks/results.json`.
+Held-out failures (9) are memory-poisoning encoded/split variants and
+zero-width read-path encoded variants; see the certificate "Failures"
+list. Rules were not tuned to those cases.
 
-## Also verified (2026-12-30, Blood 0.0.28, Linux x86_64)
+## Also verified (2026-12-31, Blood 0.0.28, Linux x86_64)
 
-- `blood check`: ok. `blood test --release`: **39/39 executed and passing**.
+- `blood check`: ok. `blood test`: **64/64 passing**.
   `blood lint`: 0 findings.
-- Native release binary: 395,864 bytes. WebAssembly engine: 203,705 bytes;
-  verified in Node, score identical to CLI on the vulnerable example
-  (576/1000, Grade D) and the safe example (1000/1000, Grade A).
-- CI gate verified locally: `--min-grade B` exits 1 on vulnerable, 0 on safe.
-  JSON and SARIF outputs verified as valid JSON locally.
+- Native binary built from this tree: 584,800 bytes. WebAssembly engine:
+  312,787 bytes; verified in Node with 100 consecutive runs through the
+  exported `blood_alloc`/`blood_free`, stable score identical to CLI on
+  the vulnerable example (904/1000, Grade B; 51 traces, 9 failures).
+- CI gate verified locally: `--min-grade B` exits 0 on safe and on
+  vulnerable (904/B); invalid or missing `--min-grade` values exit 2; an
+  unparseable config reports UNKNOWN and exits 2. JSON and SARIF outputs
+  verified as valid JSON locally.
 - GitHub Actions workflow is authored but **not yet run on GitHub**.
 
 ## Limits of this benchmark
 
 - Seven small example configs, written by us — not a representative sample
-  of real-world MCP setups, and the corpus/held-out mutations are our own
-  model of attacks. Scores are simulated immunity, not proof a real agent
-  is safe (see README "Honest limits").
+  of real-world MCP setups, and the modelled attacks are our own model.
+  Scores are simulated immunity over the modelled scope only, not proof a
+  real agent is safe (see README "Honest limits").
 - The baseline is deliberately naive and in-repo; beating it proves little.
   It exists to show what a keyword verdict does and does not measure.
 - Timing is from one shared VM; treat milliseconds as order-of-magnitude.
 - Competitor comparison (same corpus, same configs, published method:
   detection coverage and false positives vs mcp-scan and bloodwall, plus
-  what they do not measure — held-out mutated-attack immunity and
-  false-block rate) remains planned but **not run**. Until it runs, treat
+  what they do not measure — a scored capability simulation with a
+  false-block estimate) remains planned but **not run**. Until it runs, treat
   any "better than" claim as unproven.

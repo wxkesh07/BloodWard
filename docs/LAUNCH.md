@@ -1,5 +1,12 @@
 # BloodWard launch kit
 
+> **Superseded draft (2026-12-31):** the drafts below describe the v0.3
+> seeded simulation as if attacks were run and held-out results proved
+> resistance. They are **not current** — the shipped engine uses seeded
+> rolls against slip rates and does not execute attacks (see README
+> "Honest limits"). Do not post from these drafts until they are rewritten
+> from verified results.
+
 Drafts only — nothing here has been posted. Every draft uses the same honest
 frame: **simulated immunity**, never "your agent is safe". Numbers below are
 the verified v0.3 / corpus v3 numbers from the README (2026-12-30): 48 attacks

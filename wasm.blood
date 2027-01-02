@@ -14,7 +14,7 @@ pub fn bloodward_vaccinate(input: [u8], mut out: [u8]) -> i32 {
         return -2
     }
     let setup = parse_config(text)
-    let v = vaccinate_setup(setup, 3)
+    let v = vaccinate_setup(setup, 4)
     let json = report_json(setup, v)
     let bytes = std.bytes.of_str(json)
     let n = if bytes.len() < out.len() { bytes.len() } else { out.len() }
@@ -26,5 +26,5 @@ pub fn bloodward_vaccinate(input: [u8], mut out: [u8]) -> i32 {
 
 @export("bloodward_version")
 pub fn bloodward_version() -> i32 {
-    3
+    4
 }
