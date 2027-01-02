@@ -1,6 +1,6 @@
 # BloodWard for developers
 
-Verified locally 2026-12-30 with Blood 0.0.28 unless marked otherwise.
+Verified locally 2026-12-31 with Blood 0.0.28 unless marked otherwise.
 
 ## Config formats (auto-detected, examples/ has one each)
 
@@ -17,24 +17,29 @@ The detected format is printed in the report and in JSON (`config_format`).
 ## CLI
 
 ```sh
-bloodward vaccinate <config> [--json] [--sarif] [--cert cert.html] [--min-grade B] [--quiet]
-bloodward booster <config> [same flags]   # v3 corpus + v1 comparison line
+bloodward vaccinate <config> [--json] [--sarif] [--cert cert.html] [--min-grade A|B|C|D|F] [--quiet]
+bloodward booster <config> [same flags]   # alias of vaccinate in 0.4.0
+bloodward guard          # Claude Code PreToolUse hook (JSON on stdin) — see docs/GUARD.md
+bloodward install [--settings <path>] [--command <cmd>]   # shows diff, asks, backs up
+bloodward uninstall [--settings <path>]                    # restores BloodWard backup
 bloodward demo
 bloodward --help | --version
 ```
 
 Exit codes: `0` ok / min grade met · `1` below `--min-grade` (CI gate) ·
-`2` usage error or oversized config. Verified: vulnerable example with
-`--min-grade B` exits 1; safe example exits 0.
+`2` usage error, oversized config, or unparseable/unmodelled config.
+Verified: vulnerable example with `--min-grade B` exits 0 (904/B);
+`--min-grade A` exits 1; invalid `--min-grade` exits 2; unparseable config
+reports UNKNOWN and exits 2; safe example exits 0.
 
 ## CI (GitHub Actions)
 
 `.github/workflows/bloodward.yml` installs pinned Blood 0.0.28, runs
-check/test/lint, vaccinates examples, uploads JSON + SARIF artifacts.
-**Honest status: authored but not yet run on GitHub** — first push tests it.
-For code scanning, upload `bloodward.sarif` with
-`github/codeql-action/upload-sarif` in your own workflow (SARIF 2.1.0 output
-is verified locally as valid JSON with finding + weak-family results).
+check/test/lint, vaccinates examples, runs a guard smoke test, generates
+JSON/SARIF certificates, uploads artifacts, and uploads SARIF to code
+scanning on push (`security-events: write`). **Honest status: authored but
+not yet run on GitHub** — first push tests it. SARIF 2.1.0 output is
+verified locally as valid JSON with finding + weak-family results.
 
 ## Pre-commit
 
@@ -52,24 +57,29 @@ repos:
 
 ## Docker
 
-No published image. Local build only (documented, not verified as an image):
+No published image. A local build is verified (Blood 0.0.28, Debian
+trixie-slim with Clang 19 — bookworm ships Clang 14, which Blood rejects):
 
-```dockerfile
-FROM debian:bookworm-slim
-# install Blood 0.0.28 + clang, copy this repo, then:
-# CMD ["blood", "run", "--", "vaccinate", "/config/mcp.json", "--min-grade", "B"]
+```sh
+docker build -t bloodward:0.4.0 .
+docker run --rm -v "$PWD/examples:/examples:ro" bloodward:0.4.0 vaccinate /examples/safe-mcp.json --quiet
+# -> BloodWard 1000/1000 Grade A (simulated immunity, corpus v4) PASS
 ```
 
 ## Library / embedding
 
-`core.blood` + `engine.blood` are effect-free (no Fs/Net/Clock/Env):
-`parse_config(text) -> Setup`, `vaccinate_setup(setup, 3) -> Vaccination`,
-`report_text/report_json/report_sarif/certificate_html(setup, v) -> str`.
+`core.blood` + `engine.blood` + `heldout.blood` + `benign.blood` are
+effect-free (no Fs/Net/Clock/Env): `parse_config(text) -> Setup`,
+`vaccinate_setup(setup, 4) -> Vaccination`,
+`report_text/report_json/report_sarif/certificate_html(setup, v) -> str`,
+`guard_decision(tool, args) -> (Decision, rule family)`.
 Only `main.blood` declares effects. The WASM export
 (`bloodward_vaccinate`, `bloodward_version`) is the same engine for browsers.
 
 ## Outputs
 
-Human report (weakest families, ranked top fixes, per-family held-out
-rates), JSON certificate, HTML certificate card, SARIF 2.1.0.
+Human report (per-attack traces with the rule that fired, weakest
+families, ranked top fixes, failures list), JSON certificate (traces,
+catch rates, failures), HTML certificate card (expandable traces),
+SARIF 2.1.0.
 All say "simulated immunity" — never proof a real agent is safe.

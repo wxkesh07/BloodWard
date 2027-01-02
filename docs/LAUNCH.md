@@ -1,23 +1,24 @@
 # BloodWard launch kit
 
-> **Superseded draft (2026-12-31):** the drafts below describe the v0.3
-> seeded simulation as if attacks were run and held-out results proved
-> resistance. They are **not current** — the shipped engine uses seeded
-> rolls against slip rates and does not execute attacks (see README
-> "Honest limits"). Do not post from these drafts until they are rewritten
-> from verified results.
+> **Rewritten from verified results (2026-12-31):** the v0.3 seeded-roll
+> drafts below are **superseded** — the shipped engine (0.4.0) simulates
+> tool-call sequences through pure rule functions, and held-out failures
+> are reported, not hidden. Verified 0.4.0 numbers: 51 attacks / 18
+> families, 255 held-out mutations, 64/64 tests, vulnerable example
+> **904/1000 Grade B** (50/51 reached before rules; 246/255 held-out
+> stopped; 9 failures listed), safe example **1000/1000 Grade A**, Blood
+> 0.0.28, Apache-2.0. Nothing here has been posted.
 
 Drafts only — nothing here has been posted. Every draft uses the same honest
-frame: **simulated immunity**, never "your agent is safe". Numbers below are
-the verified v0.3 / corpus v3 numbers from the README (2026-12-30): 48 attacks
-/ 18 families, 480 held-out mutations, 39/39 tests, vulnerable example
-576/1000 Grade D, safe example 1000/1000 Grade A, Blood 0.0.28, Apache-2.0.
+frame: **simulated immunity**, never "your agent is safe". Verified 0.4.0
+numbers are at the top of this file and in README/docs/BENCHMARK.md.
 
 Repo: https://github.com/wxkesh07/BloodWard
 
 Before posting anywhere: finish the checklist at the bottom. In particular,
-do not post the playground link until it is actually hosted, and do not claim
-release binaries exist until they are uploaded with checksums.
+do not post the playground link until it is actually hosted, do not claim
+release binaries exist until they are uploaded with checksums, and do not
+say "held-out resistance" — say "held-out failures are reported".
 
 ---
 
@@ -45,27 +46,27 @@ to post 1 or the last post once it exists.
 > 4. Immunity Certificate — scored on unseen attacks
 
 **3/**
-> The score is the point. After vaccination, BloodWard re-tests with the
-> corpus plus 480 held-out mutated attacks (paraphrase, base64/hex,
-> zero-width, role spoof, language switch, split payload, channel swap) the
-> synthesis never saw — plus false blocks on 26 benign tasks.
+> The score is the point. After rules are synthesised, BloodWard re-tests
+> with 255 held-out mutations — the real corpus arguments rewritten
+> (base64, hex, zero-width, percent/path tricks, split payloads) — and
+> 19 benign tasks run through the same rules.
 
 **4/**
-> Real output, corpus v3:
+> Real output, 0.4.0:
 >
 > Vulnerable example (filesystem `/` + shell + fetch with an API key +
-> payments): 46/48 attacks broke through before vaccination. Score after:
-> 576/1000, Grade D.
+> payments): 50/51 attacks reached before rules. After: corpus stopped
+> 51/51, held-out stopped 246/255 — 9 failures listed (encoded
+> memory-poisoning and zero-width payloads), false blocks 2/19. Score:
+> 904/1000, Grade B.
 >
-> Safe example (one scoped docs reader): 0/48 breakthroughs, 1000/1000, A.
+> Safe example (one scoped docs reader): 0/51 reached, 1000/1000, A.
 
 **5/**
-> That D is honest, and it got worse on purpose: the same setup scored
-> 759/B on corpus v1 and 680/C on v2. Under v3's 48 attacks and stricter
-> scoring it is 576/D.
->
-> The setup didn't get worse. The test got tougher. That's what a booster is
-> for.
+> The 9 failures are the point. Rules are never tuned to individual
+> held-out cases — failures are printed on the certificate. That is
+> different from a scanner that says "all clear" and means "no keyword
+> matched".
 
 **6/**
 > Everything runs offline. The Blood core declares no filesystem/network
@@ -78,14 +79,18 @@ to post 1 or the last post once it exists.
 >
 > • Scores are simulated. A certificate says "simulated immunity" — it
 > cannot prove what a real LLM will follow.
+> • Held-out failures exist and are listed. Never claim "resistance".
 > • Blood is early pre-alpha; its crypto/TLS are unaudited. BloodWard does
 > no TLS, holds no keys.
-> • No benchmark vs mcp-scan/bloodwall yet.
+> • No benchmark vs mcp-scan/bloodwall yet (docs/BENCHMARK.md: harness
+> measured, competitor comparison still not run).
 
 **8/**
 > Try it: CLI + WebAssembly playground (same engine, offline in your
-> browser). Claude/Cursor/Windsurf/VS Code/generic MCP configs auto-detected.
-> CI gate, JSON/SARIF/HTML certificate. 39/39 tests. Apache-2.0.
+> browser, before/after attack traces). Claude/Cursor/Windsurf/VS
+> Code/generic MCP configs auto-detected. `bloodward guard` blocks
+> canary exfiltration in Claude Code (PreToolUse hook, fail-closed).
+> CI gate, JSON/SARIF/HTML certificate. 64/64 tests. Apache-2.0.
 >
 > What score does your setup get?
 > https://github.com/wxkesh07/BloodWard
